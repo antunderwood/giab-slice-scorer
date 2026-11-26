@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from truth_compare.contigs import check_contigs
 from truth_compare.errors import HappyError
 from truth_compare.region import derive_region, write_bed
 
@@ -144,12 +145,13 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
             raise HappyError(f"input file not found: {p}")
     if not fai.is_file():
         raise HappyError(f"{fai} missing; run: samtools faidx {reference}")
+    check_contigs(truth, query, bed, fai)
+    region = derive_region(truth, bed)
     if _docker(["image", "inspect", IMAGE]).returncode != 0:
         raise HappyError(
             f"hap.py image not available (is Docker running?); run: docker pull --platform linux/amd64 {IMAGE}"
         )
 
-    region = derive_region(truth, bed)
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     write_bed(region, out_dir / "region.bed")
@@ -167,7 +169,7 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
     r = _docker(
         ["run", "--rm", "--platform", "linux/amd64", "--user", f"{os.getuid()}:{os.getgid()}", *mounts]
         + ["-v", f"{out_dir}:/out", IMAGE, "hap.py", paths["truth"], paths["query"]]
-        + ["-r", paths["ref"], "-f", paths["bed"], "-o", "/out/happy", "--pass-only", "--engine", ENGINE]
+        + ["-r", paths["ref"], "-f", paths["bed"], "-o", "/out/happy", "--pass-only", "--no-fixchr", "--engine", ENGINE]
     )
     if r.returncode != 0:
         raise HappyError(f"hap.py failed (exit {r.returncode}):\n{r.stderr[-2000:]}")
