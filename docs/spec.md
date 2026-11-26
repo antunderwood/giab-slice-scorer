@@ -20,12 +20,12 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
 - **Outputs:** `summary.tsv` with one row per type (SNP, INDEL) and columns truth_tp, truth_fn, query_tp, query_fp, recall, precision, f1. `region.bed` (the evaluation region) is written beside it. `provenance.json` holds the hap.py version, image digest, command line, region interval and bases, and sha256 of every input. Raw hap.py files are kept. No per-variant records.
 - **Rules that must always hold, each a pass/fail check:**
   1. truth_tp + truth_fn equals the truth records in the evaluation region, per type.
-  2. recall = truth_tp / (truth_tp + truth_fn) and precision = query_tp / (query_tp + query_fp), recomputed from the counts and equal to the reported values to 1e-9. Records outside the region or unknown to hap.py are excluded from the denominators.
+  2. recall = truth_tp / (truth_tp + truth_fn) and precision = query_tp / (query_tp + query_fp), recomputed from the counts and equal to the reported values to 1e-9. A rate whose denominator is zero is undefined and reported as `NA`: recall when truth has no variants of the type, precision when the query has no assessed calls of the type; no error. F1 is 0 when exactly one of them is `NA` (no true positive is possible) and `NA` only when both are. For these cases hap.py reports 0.0 or an empty value, which is accepted but never used; summary.tsv therefore differs from the raw `happy.summary.csv` (for example precision `NA` against hap.py's 0.0). Records outside the region or unknown to hap.py are excluded from the denominators.
   3. The tool fails with a clear error, before running hap.py, if contig names or lengths disagree between truth, query, BED and FASTA, or if truth and query share no contig.
   4. The region is never typed in or defaulted to the whole BED.
 - **Independent check:** a hand-built tiny truth, query and synthetic FASTA (about 10 variants: SNV, indel, an unnormalised indel, a genotype mismatch, a query-only FP, a truth-only FN, a variant outside the BED). Expected TP, FP and FN counts are worked out by hand and stored as an expected fixture before the code is written. The synthetic FASTA is not GRCh38 and is labelled as such.
 - **Plausibility check (not an exact match):** on the real run, SNV recall and precision above 0.99 and INDEL above 0.95 for a modern caller. These bounds are an unverified expectation. A miss means investigate, not auto-fail.
-- **hap.py summary** (verified on the pinned image, ticket 01): rows `Type` in {SNP, INDEL} with `Filter == PASS`; counts `TRUTH.TP`, `TRUTH.FN`, `QUERY.TOTAL`, `QUERY.FP`, `QUERY.UNK`. There is no `QUERY.TP` column: query_tp = QUERY.TOTAL - QUERY.FP - QUERY.UNK (checked against `happy.extended.csv`). Recall, precision and F1 are recomputed from the integer counts (F1 = harmonic mean of precision and recall) and cross-checked against hap.py's 6-decimal METRIC.* values within 1e-6.
+- **hap.py summary** (verified on the pinned image, ticket 01): rows `Type` in {SNP, INDEL} with `Filter == PASS`; counts `TRUTH.TP`, `TRUTH.FN`, `QUERY.TOTAL`, `QUERY.FP`, `QUERY.UNK`. There is no `QUERY.TP` column: query_tp = QUERY.TOTAL - QUERY.FP - QUERY.UNK (checked against `happy.extended.csv`). Recall, precision and F1 are recomputed from the integer counts (F1 = harmonic mean of precision and recall) and cross-checked against hap.py's 6-decimal METRIC.* values within 1e-6 (for undefined rates hap.py must report NaN or 0.0; an empty value is also accepted where ours is exactly 0.0). Rule 2's 1e-9 applies to the recompute from counts (ticket 04), the 1e-6 to the hap.py cross-check.
 - **Assumptions:** ADR 0002 (hap.py in Docker, matching engine xcmp, pending human ratification), ADR 0003 (evaluation region). Metrics are xcmp-based.
 
 ## 4. Engineering requirements
@@ -64,9 +64,10 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 - [x] 02 evaluation-region (pending merge)
 - [ ] 03 contig-checks
 - [ ] 04 invariants-and-provenance
-- [ ] 05 edge-inputs
+- [x] 05 edge-inputs (core, pending merge)
 - [ ] 06 confident-region-and-provenance (needs-human)
 - [ ] 07 real-run-hg002-chr20 (needs-human)
 - [ ] 08 packaging-and-checks
+- [ ] 09 observed-edge-cases (needs-human)
 
 Details in `docs/issues/`.
