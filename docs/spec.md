@@ -21,7 +21,7 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
 - **Rules that must always hold, each a pass/fail check:**
   1. truth_tp + truth_fn equals the truth records in the evaluation region, per type.
   2. recall = truth_tp / (truth_tp + truth_fn) and precision = query_tp / (query_tp + query_fp), recomputed from the counts and equal to the reported values to 1e-9. A rate whose denominator is zero is undefined and reported as `NA`: recall when truth has no variants of the type, precision when the query has no assessed calls of the type; no error. F1 is 0 when exactly one of them is `NA` (no true positive is possible) and `NA` only when both are. For these cases hap.py reports 0.0 or an empty value, which is accepted but never used; summary.tsv therefore differs from the raw `happy.summary.csv` (for example precision `NA` against hap.py's 0.0). Records outside the region or unknown to hap.py are excluded from the denominators.
-  3. The tool fails with a clear error, before running hap.py, if contig names or lengths disagree between truth, query, BED and FASTA, or if truth and query share no contig.
+  3. The tool fails with a clear error, before running hap.py and before any container starts, if: a truth or query VCF header names a contig missing from the FASTA, or gives a length that differs from the FASTA `.fai`; truth and query headers share no contig; the BED and the truth records share no contig name; or a BED interval ends beyond the FASTA contig length. A VCF header with no `##contig` lines is an error (add them with `bcftools reheader --fai`). A BED contig missing from the FASTA is an error. A truth contig with no BED interval, and BED contigs with no truth records, are one bounded warning each. A header contig without a length skips the length check with a warning (the build is then not verified for it). A chr-prefix mismatch is rejected even though hap.py 0.3.15 `--fixchr` (default auto) would silently rename it, and `--no-fixchr` is passed so no renaming happens behind our back; revisit if users ask. Known limitation (ticket 10): the checks read headers only, so records that use a contig missing from their own header, query records on contigs outside the evaluation region (they become UNK silently), and the sequence-level build (REF alleles) are not verified.
   4. The region is never typed in or defaulted to the whole BED.
 - **Independent check:** a hand-built tiny truth, query and synthetic FASTA (about 10 variants: SNV, indel, an unnormalised indel, a genotype mismatch, a query-only FP, a truth-only FN, a variant outside the BED). Expected TP, FP and FN counts are worked out by hand and stored as an expected fixture before the code is written. The synthetic FASTA is not GRCh38 and is labelled as such.
 - **Plausibility check (not an exact match):** on the real run, SNV recall and precision above 0.99 and INDEL above 0.95 for a modern caller. These bounds are an unverified expectation. A miss means investigate, not auto-fail.
@@ -62,12 +62,13 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 
 - [x] 01 first-version-end-to-end (pending merge)
 - [x] 02 evaluation-region (pending merge)
-- [ ] 03 contig-checks
+- [x] 03 contig-checks (pending merge)
 - [ ] 04 invariants-and-provenance
 - [x] 05 edge-inputs (core, pending merge)
 - [ ] 06 confident-region-and-provenance (needs-human)
 - [ ] 07 real-run-hg002-chr20 (needs-human)
 - [ ] 08 packaging-and-checks
+- [ ] 10 record-level-checks
 - [ ] 09 observed-edge-cases (needs-human)
 
 Details in `docs/issues/`.

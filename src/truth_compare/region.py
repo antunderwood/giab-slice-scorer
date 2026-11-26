@@ -4,13 +4,16 @@ Internal convention: 0-based half-open intervals. VCF POS (1-based) is converted
 (`start = POS - 1`, `stop = POS - 1 + len(REF)`); BED is already 0-based half-open.
 """
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 import pysam
 
-from truth_compare.errors import HappyError
+from truth_compare.errors import HappyError, fmt_names
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -86,12 +89,29 @@ def _merge(intervals: list[Interval]) -> list[Interval]:
 def derive_region(truth: Path, bed: Path) -> list[Interval]:
     """Truth window per contig intersected with the BED; raises HappyError if nothing is left."""
     win = _truth_windows(truth)
+    intervals = _merge(read_bed(bed))
+    bed_contigs = {i.contig for i in intervals}
+    if win and not set(win) & bed_contigs:
+        raise HappyError(
+            f"BED and truth share no contig names (BED: {fmt_names(bed_contigs)}; truth: {fmt_names(win)}); "
+            "check contig naming (chr prefix?)"
+        )
     region = []
-    for i in _merge(read_bed(bed)):
+    for i in intervals:
         if i.contig in win:
             start, end = max(i.start, win[i.contig][0]), min(i.end, win[i.contig][1])
             if end > start:
                 region.append(Interval(i.contig, start, end))
+    no_region = set(win) - {i.contig for i in region}
+    if no_region:
+        log.warning(
+            "%d truth contig(s) have no evaluation region (no BED interval overlaps the truth window): %s",
+            len(no_region),
+            fmt_names(no_region),
+        )
+    no_truth = bed_contigs - set(win)
+    if no_truth:
+        log.warning("%d BED contig(s) have no truth records and are ignored: %s", len(no_truth), fmt_names(no_truth))
     if not region:
         raise HappyError(f"truth window and BED do not overlap: no evaluation region ({truth}, {bed})")
     return region
