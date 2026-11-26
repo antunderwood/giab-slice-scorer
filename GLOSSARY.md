@@ -1,0 +1,56 @@
+# GLOSSARY
+
+Project glossary. Agents and humans use these words with exactly these meanings. When a term is ambiguous in conversation, resolve it here first; add new terms as they are agreed (`bio-scope` and `bio-explore` maintain this file). Keep the groups that apply to this project and delete the rest.
+
+## Project
+
+- **Project goal:** Compare a query call set to the HG002 GRCh38 v4.2.1 truth with hap.py and report SNV and INDEL precision, recall and F1
+- **Reference:** _see .bio-skills.yaml_
+
+## Samples and design (any data type)
+
+| Term | Meaning in this project | Not to be confused with |
+| --- | --- | --- |
+| Subject | The individual organism or donor | Sample |
+| Sample | A biological specimen taken from a subject at one time and site | Library |
+| Condition | The factor or treatment being compared | Batch |
+| Batch | A technical grouping (date, lane, plate, operator, kit lot) | Condition |
+| Replicate (biological) | Independent samples under one condition | Technical replicate |
+| Replicate (technical) | Repeated measurement of one sample | Biological replicate |
+| Unit of replication | The independent unit tests are made at (donor, animal, culture) | Cell, read |
+| Feature | One measured thing (gene, peak, protein, taxon) | Sample |
+
+## Coordinates and genomics (if applicable)
+
+| Term | Meaning in this project | Not to be confused with |
+| --- | --- | --- |
+| Position | _state the base and interval convention, see `bio-conventions`_ | 0-based offset |
+| Interval | _name the type or tuple used and its convention, if one is defined_ | Raw tuples |
+| Depth | Reads covering one base | Coverage |
+| Coverage | Fraction of target bases at or above a depth threshold | Depth |
+| Gene | Annotation gene ID (stable ID with version) | Transcript, gene symbol |
+| Transcript | Annotation transcript ID | Gene |
+| Variant | A difference from the reference at a locus | Allele, genotype |
+| Allele | One version of a locus (REF or one ALT) | Variant |
+| Genotype | Alleles carried by one sample at one locus | Variant |
+
+## Analysis
+
+| Term | Meaning in this project | Not to be confused with |
+| --- | --- | --- |
+| Count | Raw integer counts assigned to a feature (reads, UMIs, spectral counts) | Normalised value |
+| Normalised value | _state method, e.g. size-factor normalised counts_ | Count, TPM |
+| Significant | _state test, correction and threshold, e.g. BH adjusted p < 0.05_ | Nominal p < 0.05 |
+
+## Benchmarking
+
+| Term | Meaning in this project | Not to be confused with |
+| --- | --- | --- |
+| Truth set | GIAB HG002 v4.2.1 benchmark VCF (here a chr20 slice) | Query |
+| Query | The caller VCF being evaluated | Truth set |
+| Confident region | Benchmark BED intervals where the truth set is considered complete | Truth window |
+| Truth window | [min POS, max POS] of truth records per contig, derived from the file | Confident region |
+| Evaluation region | Truth window intersected with the confident region; all metrics are for this | Whole chromosome |
+| TP / FP / FN | hap.py outcomes within the evaluation region | Raw record counts |
+| Recall | TP / (TP + FN) in the evaluation region | Precision |
+| Precision | TP / (TP + FP) in the evaluation region | Recall |

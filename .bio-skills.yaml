@@ -1,0 +1,37 @@
+# .bio-skills.yaml : read by every bio-* skill. Missing file = restricted.
+version: 1
+
+project_types: [python-package]
+languages: [python]
+
+data_policy: restricted             # decision record in docs/decisions/0001-data-policy.md
+
+tracker:
+  kind: files
+
+data_types: [wgs, variant-calling-benchmark]
+controlled_access: false
+
+reference:
+  - role: primary
+    kind: genome
+    organism: Homo sapiens
+    assembly: GRCh38                # VCF contig headers: human_GRCh38_no_alt_analysis_set.fasta
+    source: other                   # TODO: confirm source and release
+    release: unknown
+    contig_style: chr
+    # annotation: none recorded
+
+environment: uv
+
+paths:
+  glossary: GLOSSARY.md
+  decisions_dir: docs/decisions
+  test_files: tests/test-files
+  figures: figures
+
+science_reviewer: none              # no owner for bio:science-review items
+science_reviewer_backup: none
+
+feedback_loop:
+  max_seconds: 60
