@@ -37,3 +37,8 @@ data/raw/
 !tests/**/*.bcf
 !tests/**/*.tbi
 !tests/**/*.tsv.gz
+
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

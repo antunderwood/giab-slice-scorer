@@ -11,3 +11,10 @@ Check truth_tp + truth_fn equals the truth records in the region per type; recom
 **Test that fails first:** Test that tampers with a count and expects the invariant check to fail.
 
 **Done when:** All spec section 3 rules 1 and 2 are checks that pass on the fixture and fail on tampered input.
+
+## Added from ticket 01 review
+
+- Record the preprocessing settings from `happy.runinfo.json` (left-shift, decompose, window) and `--pass-only`, `--engine` in `provenance.json`.
+- Per-variant `happy.vcf.gz*` is deleted after parsing (decided in ticket 01); keep it that way.
+- Open question for the human: add `query_unk` and `fp_gt` columns to `summary.tsv`? A methods section should report query calls outside the region and genotype errors.
+- Add a check that the pinned image digest matches the one the recorded fixture was made with.

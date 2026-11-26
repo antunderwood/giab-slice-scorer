@@ -11,3 +11,7 @@ Human supplies the caller VCF (with caller, version and reference) and the GRCh3
 **Test that fails first:** Not code; a miss means investigate.
 
 **Done when:** Result and measurements recorded in `docs/scoping/` or a log, counts only.
+
+## Added from ticket 01 review
+
+Metrics are xcmp-based (ADR 0002). Before this ticket the human must ratify xcmp or move to vcfeval; INDEL results at complex loci can differ between engines.

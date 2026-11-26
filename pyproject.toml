@@ -1,7 +1,29 @@
 [project]
-name = "package"
+name = "truth-compare"
 version = "0.1.0"
+description = "Compare a small-variant call set to the HG002 truth set by wrapping hap.py"
 requires-python = ">=3.12"
 dependencies = [
     "pysam>=0.24.1",
 ]
+
+[project.scripts]
+truth-compare = "truth_compare.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.8,<0.13"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest", "ruff", "pyright"]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not docker'"
+markers = ["docker: runs hap.py in Docker (slow, amd64 emulation on arm64)"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "standard"
+
+[tool.ruff]
+line-length = 120
