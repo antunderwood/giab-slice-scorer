@@ -23,9 +23,10 @@ All files are synthetic (kind: synthetic reference plus hand-designed variants; 
 | Q2 | 200 | absent | del AC>A 0/1 | INDEL FP |
 | Q3 | 220 | absent | SNV, FILTER=LowQual | excluded (PASS only) |
 | Q4 | 240 | absent | SNV 0/1 | SNP FP |
+| Q5 | 5 | absent | SNV 0/1 | excluded: inside the BED but before the truth window start (19), so unassessed; it would be an FP if the whole BED were used |
 | T7 | 280 | SNV 0/1 | same | excluded (outside BED, both sides) |
 
-## Expected counts (evaluation region = confident.bed, PASS only, genotype-aware)
+## Expected counts (evaluation region = truth window [19, 280) intersected with confident.bed = chr20 [19, 250), PASS only, genotype-aware)
 
 | Type | truth_tp | truth_fn | query_tp | query_fp |
 | --- | --- | --- | --- | --- |
@@ -34,7 +35,7 @@ All files are synthetic (kind: synthetic reference plus hand-designed variants; 
 
 SNP recall 1/3, precision 1/4, F1 2/7. INDEL recall 2/3, precision 2/3, F1 2/3. Precision differs from recall for SNP on purpose, so swapped fields fail.
 
-Sign-off: design and expected counts signed off by the human on 2026-11-26, re-signed after Q4 was added the same day (bio-tdd level 1).
+Sign-off: design and expected counts signed off by the human on 2026-11-26, re-signed after Q4 was added the same day, and Q5 (counts unchanged) signed off with the ticket 02 region cases (bio-tdd level 1).
 
 ## recorded/
 
