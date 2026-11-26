@@ -19,3 +19,6 @@ Check truth_tp + truth_fn equals the truth records in the region per type; recom
 - Open question for the human: add `query_unk` and `fp_gt` columns to `summary.tsv`? A methods section should report query calls outside the region and genotype errors.
 - Add a check that the pinned image digest matches the one the recorded fixture was made with.
 - Put the evaluation region (interval count, bases, contigs, window per contig) into `provenance.json` and add it to the `summary.tsv` context; until then it is only in `region.bed` and the log (ticket 02).
+- Apply rule 1 (truth_tp + truth_fn equals the region truth count) to zero-filled rows too, so a silently dropped type row cannot hide (ticket 05 review).
+- summary.tsv differs from the raw happy.summary.csv for undefined rates (NA against hap.py's 0.0); say so in provenance or the README.
+- Confirm in ticket 07 that bgzip inputs work without an index on real chr20; the evidence so far is the tiny fixtures only.

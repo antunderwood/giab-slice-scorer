@@ -2,6 +2,7 @@
 
 import csv
 import logging
+import math
 import os
 import subprocess
 from dataclasses import dataclass
@@ -21,6 +22,8 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Row:
+    """Counts and rates for one type; undefined rates are NaN, so do not compare Rows with == (NaN != NaN)."""
+
     truth_tp: int
     truth_fn: int
     query_tp: int
@@ -33,38 +36,77 @@ class Row:
 Summary = dict[str, Row]
 
 
-def _row(r: dict[str, str], path: Path) -> Row:
+def _num(x: str | None) -> float:
+    x = (x or "").strip()
+    return float(x) if x else math.nan
+
+
+def _agrees(ours: float, hap: float) -> bool:
+    """Our rate against hap.py's. Undefined (NaN) ours: hap.py must say NaN or 0.0. Defined ours: equal within TOL,
+    or ours is 0.0 and hap.py left it empty (observed when recall = precision = 0, or exactly one rate is undefined)."""
+    if math.isnan(ours):
+        return math.isnan(hap) or hap == 0.0
+    if math.isnan(hap):
+        return ours == 0.0
+    return abs(ours - hap) <= TOL
+
+
+def _row(r: dict[str, str | None], path: Path) -> Row:
     """Counts from hap.py; rates recomputed from the counts and cross-checked against hap.py's METRIC.* values.
 
     hap.py has no QUERY.TP column: query_tp = QUERY.TOTAL - QUERY.FP - QUERY.UNK.
+    Undefined rates are NaN (written as NA): recall when truth has no variants of the type, precision when the
+    query has no assessed calls of the type. F1 is 0 when exactly one of them is undefined (no true positive is
+    possible) and NaN only when both are.
     """
-    where = f"{path}: {r['Type']}"
+    where = f"{path}: {r.get('Type')}"
     try:
-        tp, fn, fp = int(r["TRUTH.TP"]), int(r["TRUTH.FN"]), int(r["QUERY.FP"])
-        qtp = int(r["QUERY.TOTAL"]) - fp - int(r["QUERY.UNK"])
+        tp, fn, fp = int(r["TRUTH.TP"] or ""), int(r["TRUTH.FN"] or ""), int(r["QUERY.FP"] or "")
+        qtp = int(r["QUERY.TOTAL"] or "") - fp - int(r["QUERY.UNK"] or "")
         if qtp < 0:
             raise HappyError(f"{where}: QUERY.TOTAL < QUERY.FP + QUERY.UNK, hap.py output format changed?")
-        if tp + fn == 0 or qtp + fp == 0:
-            # TODO(ticket 05): decide how a type with no variants is reported
-            raise HappyError(f"{where}: no variants in the evaluation region, cannot compute rates")
-        recall, precision = tp / (tp + fn), qtp / (qtp + fp)
-        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-        reported = (float(r["METRIC.Recall"]), float(r["METRIC.Precision"]), float(r["METRIC.F1_Score"]))
-    except (KeyError, ValueError) as e:
+        recall = tp / (tp + fn) if tp + fn else math.nan
+        precision = qtp / (qtp + fp) if qtp + fp else math.nan
+        if math.isnan(recall) and math.isnan(precision):
+            f1 = math.nan
+        elif math.isnan(recall) or math.isnan(precision) or precision + recall == 0:
+            f1 = 0.0
+        else:
+            f1 = 2 * precision * recall / (precision + recall)
+        reported = (_num(r["METRIC.Recall"]), _num(r["METRIC.Precision"]), _num(r["METRIC.F1_Score"]))
+    except (KeyError, ValueError, TypeError) as e:
         raise HappyError(f"{where}: cannot read summary row ({e!r})") from e
-    if any(abs(a - b) > TOL for a, b in zip((recall, precision, f1), reported)):
-        raise HappyError(f"{where}: rates from counts {(recall, precision, f1)} disagree with hap.py {reported}")
+    ours = (recall, precision, f1)
+    if not all(_agrees(a, b) for a, b in zip(ours, reported)):
+        raise HappyError(f"{where}: rates from counts {ours} disagree with hap.py {reported}")
     return Row(tp, fn, qtp, fp, recall, precision, f1)
 
 
 def parse_summary(path: Path) -> Summary:
-    """Parse happy.summary.csv (Filter == PASS rows) into {"SNP": Row, "INDEL": Row}."""
+    """Parse happy.summary.csv (Filter == PASS rows) into {"SNP": Row, "INDEL": Row}.
+
+    hap.py omits the rows of a type with no records at all: that becomes zero counts with NA rates. A type that
+    has rows but no PASS row, or a file with no PASS row at all, is an error (truncated or unexpected file).
+    """
     with open(path) as f:
-        rows = {r["Type"]: r for r in csv.DictReader(f) if r.get("Filter") == "PASS" and r.get("Type") in TYPES}
-    missing = [t for t in TYPES if t not in rows]
-    if missing:
-        raise HappyError(f"{path}: no PASS row for {', '.join(missing)}")
-    return {t: _row(rows[t], path) for t in TYPES}
+        all_rows = [r for r in csv.DictReader(f) if r.get("Type") in TYPES]
+    rows = {r["Type"]: r for r in all_rows if r.get("Filter") == "PASS"}
+    if not rows:
+        raise HappyError(f"{path}: no PASS row for {', '.join(TYPES)}")
+    empty = Row(0, 0, 0, 0, math.nan, math.nan, math.nan)
+    out = {}
+    for t in TYPES:
+        if t in rows:
+            out[t] = _row(rows[t], path)
+        elif any(r["Type"] == t for r in all_rows):
+            raise HappyError(f"{path}: {t} has rows but no PASS row")
+        else:
+            out[t] = empty
+    return out
+
+
+def _fmt(x: float) -> str:
+    return "NA" if math.isnan(x) else repr(x)
 
 
 def format_summary(summary: Summary) -> str:
@@ -75,7 +117,7 @@ def format_summary(summary: Summary) -> str:
                 [
                     t,
                     *map(str, (s.truth_tp, s.truth_fn, s.query_tp, s.query_fp)),
-                    *map(repr, (s.recall, s.precision, s.f1)),
+                    *map(_fmt, (s.recall, s.precision, s.f1)),
                 ]
             )
         )
@@ -132,5 +174,7 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
     for f in out_dir.glob("happy.vcf.gz*"):
         f.unlink()
     summary = parse_summary(out_dir / "happy.summary.csv")
+    if all(s.query_tp + s.query_fp == 0 for s in summary.values()):
+        log.warning("no assessed query calls in the evaluation region (empty query, or a failed upstream caller?)")
     (out_dir / "summary.tsv").write_text(format_summary(summary))
     return summary

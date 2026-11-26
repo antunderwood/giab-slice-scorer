@@ -18,6 +18,8 @@ Per truth contig, window = [min POS - 1, max(POS + len(REF) - 1)) as 0-based hal
 - Add BED boundary fixtures: a variant at POS 250 (inside) and 251 (outside), and an indel spanning the boundary.
 - `compare()` currently uses the BED as the whole evaluation region; remove the CLI warning when this lands.
 
+(Pointers to ticket 05 below for FILTER '.' and the region-edge straddle moved to ticket 09.)
+
 ## Work notes (2026-11-26)
 
 - Done: `derive_region(truth, bed)` in `src/truth_compare/region.py` (pysam gives 0-based half-open start and stop), `region.bed` written to the output directory, passed to hap.py with `-f`, region logged at INFO (interval count and bases). The CLI warning was removed. Window convention aligned in ADR 0003, GLOSSARY.md and the spec.

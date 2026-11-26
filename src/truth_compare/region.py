@@ -51,7 +51,8 @@ def write_bed(region: list[Interval], path: Path) -> None:
 def _truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
     """[min start, max stop) per contig over truth records that are PASS or have no filter set (FILTER '.').
 
-    Note: symbolic ALT or INFO/END records would widen the window (pysam stop uses END); ticket 05."""
+    Symbolic ALT records and records whose INFO/END differs from POS + len(REF) are rejected: they would widen
+    the window beyond the REF allele."""
     win: dict[str, tuple[int, int]] = {}
     try:
         with pysam.VariantFile(str(truth)) as vf:
@@ -60,6 +61,10 @@ def _truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
                 if keys and keys != ["PASS"]:
                     continue
                 contig, start, stop = str(rec.contig), cast(int, rec.start), cast(int, rec.stop)
+                if any(a.startswith("<") for a in rec.alts or ()):
+                    raise HappyError(f"{truth}: symbolic ALT {rec.alts} at {contig}:{rec.pos} is not supported")
+                if stop != start + len(rec.ref or ""):
+                    raise HappyError(f"{truth}: INFO/END at {contig}:{rec.pos} widens the record, not supported")
                 lo, hi = win.get(contig, (start, stop))
                 win[contig] = (min(lo, start), max(hi, stop))
     except (ValueError, OSError) as e:

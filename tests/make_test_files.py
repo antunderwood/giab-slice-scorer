@@ -86,6 +86,12 @@ query = [
 ]
 write("truth.vcf", "TRUTH", truth)
 write("query.vcf", "QUERY", query)
+# Edge inputs (ticket 05): header-only query, and SNV-only truth/query (no indels at all)
+write("empty_query.vcf", "QUERY", [])
+write("snv_truth.vcf", "TRUTH", [(snv(20), "0/1", "PASS"), (snv(60), "0/1", "PASS")])
+write("snv_query.vcf", "QUERY", [(snv(20), "0/1", "PASS"), (snv(40), "0/1", "PASS")])
+write("allfp_query.vcf", "QUERY", [(snv(40), "0/1", "PASS")])  # with snv_truth: every call wrong
+write("indel_fp_query.vcf", "QUERY", [(dele(40, 1), "0/1", "PASS")])  # with snv_truth: an indel FP, no indel truth
 (OUT / "expected_counts.tsv").write_text(
     "type\ttruth_tp\ttruth_fn\tquery_tp\tquery_fp\nSNP\t1\t2\t1\t3\nINDEL\t2\t1\t2\t1\n"
 )

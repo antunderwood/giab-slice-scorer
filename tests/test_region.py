@@ -92,7 +92,7 @@ def test_i_window_end_is_max_stop_not_last_stop(tmp_path):
 
 
 def test_filter_dot_truth_record_extends_window(tmp_path):
-    # Pins the current choice (ticket 02): FILTER '.' counts. hap.py's treatment is unverified (ticket 05).
+    # Pins the current choice (ticket 02): FILTER '.' counts. hap.py's treatment is unverified (ticket 09).
     truth = vcf(tmp_path / "t.vcf", [("chr1", 10, "A", "."), ("chr1", 20, "A", "PASS")])
     assert derive_region(truth, bed(tmp_path / "b.bed", "chr1\t0\t100\n")) == iv(("chr1", 9, 20))
 

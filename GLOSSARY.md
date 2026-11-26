@@ -52,5 +52,6 @@ Project glossary. Agents and humans use these words with exactly these meanings.
 | Truth window | [min POS - 1, max(POS + len(REF) - 1)) (0-based half-open) over PASS or unfiltered (FILTER '.') truth records per contig, derived from the file | Confident region |
 | Evaluation region | Truth window intersected with the confident region; all metrics are for this | Whole chromosome |
 | TP / FP / FN | hap.py outcomes within the evaluation region | Raw record counts |
-| Recall | TP / (TP + FN) in the evaluation region | Precision |
-| Precision | TP / (TP + FP) in the evaluation region | Recall |
+| F1 | Harmonic mean of precision and recall; 0 when exactly one of them is NA, NA when both are | Accuracy |
+| Recall | TP / (TP + FN) in the evaluation region; NA when truth has no variants of the type | Precision |
+| Precision | TP / (TP + FP) in the evaluation region, TP counted on the query side; NA when the query has no assessed calls of the type | Recall |
