@@ -24,8 +24,8 @@ Project glossary. Agents and humans use these words with exactly these meanings.
 
 | Term | Meaning in this project | Not to be confused with |
 | --- | --- | --- |
-| Position | _state the base and interval convention, see `bio-conventions`_ | 0-based offset |
-| Interval | _name the type or tuple used and its convention, if one is defined_ | Raw tuples |
+| Position | 1-based, as in VCF POS; internally converted to 0-based by pysam | 0-based offset |
+| Interval | 0-based half-open `[start, end)`, non-empty, as `truth_compare.region.Interval` (BED convention) | Raw tuples |
 | Depth | Reads covering one base | Coverage |
 | Coverage | Fraction of target bases at or above a depth threshold | Depth |
 | Gene | Annotation gene ID (stable ID with version) | Transcript, gene symbol |
@@ -49,7 +49,7 @@ Project glossary. Agents and humans use these words with exactly these meanings.
 | Truth set | GIAB HG002 v4.2.1 benchmark VCF (here a chr20 slice) | Query |
 | Query | The caller VCF being evaluated | Truth set |
 | Confident region | Benchmark BED intervals where the truth set is considered complete | Truth window |
-| Truth window | [min POS, max POS] of truth records per contig, derived from the file | Confident region |
+| Truth window | [min POS - 1, max(POS + len(REF) - 1)) (0-based half-open) over PASS or unfiltered (FILTER '.') truth records per contig, derived from the file | Confident region |
 | Evaluation region | Truth window intersected with the confident region; all metrics are for this | Whole chromosome |
 | TP / FP / FN | hap.py outcomes within the evaluation region | Raw record counts |
 | Recall | TP / (TP + FN) in the evaluation region | Precision |

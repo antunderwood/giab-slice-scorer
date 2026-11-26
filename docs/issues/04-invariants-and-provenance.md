@@ -18,3 +18,4 @@ Check truth_tp + truth_fn equals the truth records in the region per type; recom
 - Per-variant `happy.vcf.gz*` is deleted after parsing (decided in ticket 01); keep it that way.
 - Open question for the human: add `query_unk` and `fp_gt` columns to `summary.tsv`? A methods section should report query calls outside the region and genotype errors.
 - Add a check that the pinned image digest matches the one the recorded fixture was made with.
+- Put the evaluation region (interval count, bases, contigs, window per contig) into `provenance.json` and add it to the `summary.tsv` context; until then it is only in `region.bed` and the log (ticket 02).

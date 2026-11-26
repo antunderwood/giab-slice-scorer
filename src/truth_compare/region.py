@@ -1,0 +1,92 @@
+"""Evaluation region (ADR 0003): truth window per contig intersected with the confident-region BED.
+
+Internal convention: 0-based half-open intervals. VCF POS (1-based) is converted by pysam
+(`start = POS - 1`, `stop = POS - 1 + len(REF)`); BED is already 0-based half-open.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+import pysam
+
+from truth_compare.errors import HappyError
+
+
+@dataclass(frozen=True)
+class Interval:
+    """0-based half-open interval [start, end) on a contig; non-empty."""
+
+    contig: str
+    start: int
+    end: int
+
+    def __post_init__(self) -> None:
+        if self.start < 0 or self.end <= self.start:
+            raise ValueError(f"invalid interval {self.contig}:{self.start}-{self.end} (0-based half-open, non-empty)")
+
+
+def read_bed(path: Path) -> list[Interval]:
+    """Read a BED (tab or space separated); skips header lines, comments and zero-length intervals."""
+    out = []
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.startswith(("#", "track", "browser")):
+            continue
+        try:
+            contig, start, end = line.split()[:3]
+            lo, hi = int(start), int(end)
+        except ValueError as e:
+            raise HappyError(f"{path}:{n}: malformed BED line {line!r}") from e
+        if hi < lo or lo < 0:
+            raise HappyError(f"{path}:{n}: invalid BED interval {lo}-{hi}")
+        if hi > lo:  # zero-length intervals are ignored
+            out.append(Interval(contig, lo, hi))
+    return out
+
+
+def write_bed(region: list[Interval], path: Path) -> None:
+    path.write_text("".join(f"{i.contig}\t{i.start}\t{i.end}\n" for i in region))
+
+
+def _truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
+    """[min start, max stop) per contig over truth records that are PASS or have no filter set (FILTER '.').
+
+    Note: symbolic ALT or INFO/END records would widen the window (pysam stop uses END); ticket 05."""
+    win: dict[str, tuple[int, int]] = {}
+    try:
+        with pysam.VariantFile(str(truth)) as vf:
+            for rec in vf:
+                keys = list(rec.filter.keys())
+                if keys and keys != ["PASS"]:
+                    continue
+                contig, start, stop = str(rec.contig), cast(int, rec.start), cast(int, rec.stop)
+                lo, hi = win.get(contig, (start, stop))
+                win[contig] = (min(lo, start), max(hi, stop))
+    except (ValueError, OSError) as e:
+        raise HappyError(f"{truth}: cannot read truth VCF ({e})") from e
+    return win
+
+
+def _merge(intervals: list[Interval]) -> list[Interval]:
+    """Merge overlapping and adjacent intervals on each contig."""
+    out: list[Interval] = []
+    for i in sorted(intervals, key=lambda x: (x.contig, x.start)):
+        if out and out[-1].contig == i.contig and i.start <= out[-1].end:
+            out[-1] = Interval(i.contig, out[-1].start, max(out[-1].end, i.end))
+        else:
+            out.append(i)
+    return out
+
+
+def derive_region(truth: Path, bed: Path) -> list[Interval]:
+    """Truth window per contig intersected with the BED; raises HappyError if nothing is left."""
+    win = _truth_windows(truth)
+    region = []
+    for i in _merge(read_bed(bed)):
+        if i.contig in win:
+            start, end = max(i.start, win[i.contig][0]), min(i.end, win[i.contig][1])
+            if end > start:
+                region.append(Interval(i.contig, start, end))
+    if not region:
+        raise HappyError(f"truth window and BED do not overlap: no evaluation region ({truth}, {bed})")
+    return region

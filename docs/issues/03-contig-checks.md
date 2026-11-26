@@ -15,3 +15,4 @@ Before running hap.py, error clearly if contig names or lengths differ between t
 ## Added from ticket 01 review
 
 Also record how a chr/no-chr mismatch behaves in hap.py today (error, or everything FN/UNK) before adding the check.
+- `derive_region` drops silently: truth contigs with no BED interval, BED contigs absent from truth, and query contigs outside the region (they become UNK). Log or warn about each, and cover 'truth contig with no BED interval' in the acceptance tests.

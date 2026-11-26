@@ -105,7 +105,8 @@ def test_cli_missing_file_exits_1(tmp_path, capsys):
 
 
 @pytest.mark.docker
-def test_compare_matches_hand_counts(tmp_path):
+def test_compare_matches_hand_counts(tmp_path, caplog):
+    caplog.set_level("INFO", logger="truth_compare")
     summary = compare(out_dir=tmp_path, **args(tmp_path))
     check(summary)
     with open(tmp_path / "summary.tsv") as f:
@@ -115,13 +116,17 @@ def test_compare_matches_hand_counts(tmp_path):
     for r in rows:
         assert {k: int(r[k]) for k in COLUMNS[1:5]} == expected()[r["type"]]
         assert (float(r["recall"]), float(r["precision"]), float(r["f1"])) == pytest.approx(RATES[r["type"]], abs=1e-12)
+    # evaluation region = truth window [19, 280) intersected with the BED [0, 250); Q5 at POS 5 is outside it
+    assert (tmp_path / "region.bed").read_text() == "chr20\t19\t250\n"
     # no per-variant records are left behind (restricted data policy)
     assert not list(tmp_path.glob("*.vcf.gz*"))
     assert (tmp_path / "happy.runinfo.json").exists()
+    assert "evaluation region: 1 interval(s), 231 bases (chr20)" in caplog.text
 
 
 @pytest.mark.docker
-def test_cli_smoke(tmp_path, capsys):
+def test_cli_smoke(tmp_path, capsys, caplog):
+    caplog.set_level("INFO", logger="truth_compare")
     a = args(tmp_path)
     rc = main(
         ["--truth", str(a["truth"]), "--query", str(a["query"]), "--bed", str(a["bed"]),
@@ -130,4 +135,4 @@ def test_cli_smoke(tmp_path, capsys):
     cap = capsys.readouterr()
     assert rc == 0
     assert cap.out == (tmp_path / "summary.tsv").read_text()
-    assert "whole BED" in cap.err
+    assert "evaluation region: 1 interval(s), 231 bases" in caplog.text  # basicConfig is a no-op under pytest

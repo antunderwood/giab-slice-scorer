@@ -11,3 +11,7 @@ Human confirms the `noinconsistent` BED is the intended confident region and rec
 **Test that fails first:** Not code: `.bio-skills.yaml` still says `source: other`, `release: unknown`.
 
 **Done when:** Config and decision record updated.
+
+## Added from ticket 02 review
+
+- Record how `dl/truth_chr20_slice.vcf` was made (command and source). If possible, count records in the same region of the full GIAB v4.2.1 VCF with tabix and compare with 3,279; a mismatch means the evaluation window is not complete (ADR 0003 open risk).

@@ -1,8 +1,8 @@
 # 0003. Evaluate in truth window intersected with benchmark BED
 
-- Status: proposed
+- Status: accepted (implemented in ticket 02; window convention clarified there)
 - Date: 2026-11-26
-- Deciders: none (solo repo)
+- Deciders: Anthony Underwood
 - Kind: scientific
 
 ## Context
@@ -17,8 +17,17 @@ dl/truth_chr20_slice.vcf holds 3,279 PASS records spanning chr20:85,259-1,995,50
 
 ## Decision
 
-Regions = [min POS, max POS] of the truth records on each contig, intersected with the benchmark BED; reported with the interval and total bases. A full truth VCF can replace the slice later with no code change.
+Window per truth contig = [min start, max stop) in 0-based half-open coordinates over truth records that are PASS or have no filter set (FILTER '.'); in VCF terms [min POS - 1, max(POS + len(REF) - 1)), so a deletion at the end is covered. The evaluation region is the window intersected with the benchmark BED (overlapping and adjacent BED intervals merged), written to `region.bed` and logged with interval count and total bases. It is passed to hap.py as the confident region (`-f`). It is an error if nothing remains. A full truth VCF can replace the slice later with no code change.
 
 ## Consequences
 
 Precision is also evaluated only inside this window, so query calls outside it are ignored. Reported metrics are for the window, not chr20 or the genome, and must say so.
+
+## Caveats and open risks (ticket 02 review, 2026-11-26)
+
+- **Slice completeness (open risk).** The window assumes the truth slice has no missing records between its first and last record. How `dl/truth_chr20_slice.vcf` was made is unknown (only a sha256 prefix is recorded). If records were dropped, query calls there would be counted as FP and precision deflated, with no warning. Check in ticket 06: count records in the same region of the full GIAB v4.2.1 VCF and compare with 3,279.
+- **Edge effects.** A query indel whose representation falls before the first truth record is unassessed while its truth record can count as FN; hap.py's haplotype blocks can include records outside `-f`. At most a few variants per region edge. How hap.py treats a variant straddling a region boundary is unverified (ticket 05).
+- **FILTER '.'.** Truth records with FILTER '.' extend the window; hap.py's treatment is unverified (ticket 05). All 3,279 slice records are PASS.
+- **Symbolic ALT or INFO/END** records in a truth would widen the window (pysam stop uses END); ticket 05 rejects or warns.
+- **Full-genome truth later.** The window then becomes effectively the whole BED, so a query that covers only part of the genome would deflate recall.
+- **Scope of results.** Metrics are recall and precision within the evaluation region (window intersected with BED), not chr20-wide or genome-wide. `summary.tsv` does not carry the region until ticket 04; until then it is in `region.bed` and the INFO log line.

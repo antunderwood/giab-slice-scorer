@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 from pathlib import Path
 
@@ -15,15 +16,12 @@ def main(argv: list[str] | None = None) -> int:
         "--bed",
         type=Path,
         required=True,
-        help="confident-region BED; used as the whole evaluation region until the truth window is derived (ticket 02)",
+        help="confident-region BED; the evaluation region is the truth window intersected with it",
     )
     p.add_argument("--reference", type=Path, required=True, help="reference FASTA with .fai")
     p.add_argument("--out", type=Path, required=True, help="output directory")
     a = p.parse_args(argv)
-    print(
-        "warning: the whole BED is the evaluation region; metrics are for the BED, not for the truth window",
-        file=sys.stderr,
-    )
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
         summary = compare(a.truth, a.query, a.bed, a.reference, a.out)
     except HappyError as e:
