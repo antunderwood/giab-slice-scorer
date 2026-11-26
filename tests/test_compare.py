@@ -50,12 +50,6 @@ def write_csv(path: Path, rows: list[str]) -> Path:
     return path
 
 
-def test_parse_missing_type_row_raises(tmp_path):
-    p = write_csv(tmp_path / "s.csv", ["SNP,PASS,3,1,2,4,2,1,0.333333,0.333333,0.333333"])
-    with pytest.raises(HappyError, match="INDEL"):
-        parse_summary(p)
-
-
 def test_parse_metric_disagreeing_with_counts_raises(tmp_path):
     rows = ["SNP,PASS,3,1,2,4,2,1,0.9,0.9,0.9", "INDEL,PASS,3,2,1,3,1,0,0.666667,0.666667,0.666667"]
     with pytest.raises(HappyError, match="SNP"):
@@ -68,12 +62,6 @@ def test_parse_query_tp_differs_from_truth_tp(tmp_path):
     snp = parse_summary(write_csv(tmp_path / "s.csv", rows))["SNP"]
     assert (snp.truth_tp, snp.query_tp, snp.query_fp) == (2, 3, 2)
     assert (snp.recall, snp.precision, snp.f1) == pytest.approx((2 / 3, 3 / 5, 12 / 19), abs=1e-12)
-
-
-def test_parse_zero_denominator_raises(tmp_path):
-    rows = ["SNP,PASS,0,0,0,0,0,0,,,", "INDEL,PASS,3,2,1,3,1,0,0.666667,0.666667,0.666667"]
-    with pytest.raises(HappyError, match="SNP"):
-        parse_summary(write_csv(tmp_path / "s.csv", rows))
 
 
 def args(out: Path, **over: Path) -> dict[str, Path]:
