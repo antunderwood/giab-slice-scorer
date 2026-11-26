@@ -1,0 +1,3 @@
+type	truth_tp	truth_fn	query_tp	query_fp
+SNP	1	2	1	3
+INDEL	2	1	2	1

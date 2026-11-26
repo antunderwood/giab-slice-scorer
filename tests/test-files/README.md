@@ -1,0 +1,41 @@
+# Test files
+
+All files are synthetic (kind: synthetic reference plus hand-designed variants; any data policy). Rebuild with `python3 tests/make_test_files.py` (stdlib only, fixed seed). The reference is a random 300 bp contig named chr20 and is NOT GRCh38. Sample names are `TRUTH` and `QUERY`.
+
+| File | Purpose |
+| --- | --- |
+| ref.fa, ref.fa.fai | synthetic reference, chr20, 300 bp |
+| confident.bed | confident region, chr20 0-250 (BED), i.e. positions 1-250 |
+| truth.vcf, query.vcf | hand-designed variants below |
+| expected_counts.tsv | expected counts per type, worked out by design (below), not from hap.py |
+
+## Design (positions are 1-based VCF POS)
+
+| ID | Pos | Truth | Query | Expected outcome |
+| --- | --- | --- | --- | --- |
+| T1 | 20 | SNV 0/1 | same | SNP TP |
+| T2 | 40 | SNV 1/1 | same site, 0/1 | genotype mismatch: SNP truth FN and query FP |
+| T3 | 60 | SNV 0/1 | absent | SNP FN |
+| T4 | 80 | del CGT>C 0/1 | same | INDEL TP |
+| T5 | 99 / 105 | ins C>CA at 99 (left-aligned, A-run 100-105) | A>AA at 105 (right-shifted) | INDEL TP (same haplotype) |
+| T6 | 130 | ins C>CTT 0/1 | absent | INDEL FN |
+| Q1 | 170 | absent | SNV 0/1 | SNP FP |
+| Q2 | 200 | absent | del AC>A 0/1 | INDEL FP |
+| Q3 | 220 | absent | SNV, FILTER=LowQual | excluded (PASS only) |
+| Q4 | 240 | absent | SNV 0/1 | SNP FP |
+| T7 | 280 | SNV 0/1 | same | excluded (outside BED, both sides) |
+
+## Expected counts (evaluation region = confident.bed, PASS only, genotype-aware)
+
+| Type | truth_tp | truth_fn | query_tp | query_fp |
+| --- | --- | --- | --- | --- |
+| SNP | 1 (T1) | 2 (T2, T3) | 1 (T1) | 3 (T2, Q1, Q4) |
+| INDEL | 2 (T4, T5) | 1 (T6) | 2 (T4, T5) | 1 (Q2) |
+
+SNP recall 1/3, precision 1/4, F1 2/7. INDEL recall 2/3, precision 2/3, F1 2/3. Precision differs from recall for SNP on purpose, so swapped fields fail.
+
+Sign-off: design and expected counts signed off by the human on 2026-11-26, re-signed after Q4 was added the same day (bio-tdd level 1).
+
+## recorded/
+
+`recorded/happy.summary.csv` is the real `happy.summary.csv` from running the pinned hap.py image (0.3.15, `--engine xcmp --pass-only -f confident.bed`) on these fixtures on 2026-11-26 (re-recorded after Q4 was added). `recorded/happy.runinfo.json` is its run record (arguments such as left-shift preprocessing, container uname). It lets parser tests run without Docker. It is a characterisation of the tool's output format only; correctness is judged against `expected_counts.tsv`. Re-record it if the pinned image changes.
