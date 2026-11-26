@@ -25,8 +25,8 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
   4. The region is never typed in or defaulted to the whole BED.
 - **Independent check:** a hand-built tiny truth, query and synthetic FASTA (about 10 variants: SNV, indel, an unnormalised indel, a genotype mismatch, a query-only FP, a truth-only FN, a variant outside the BED). Expected TP, FP and FN counts are worked out by hand and stored as an expected fixture before the code is written. The synthetic FASTA is not GRCh38 and is labelled as such.
 - **Plausibility check (not an exact match):** on the real run, SNV recall and precision above 0.99 and INDEL above 0.95 for a modern caller. These bounds are an unverified expectation. A miss means investigate, not auto-fail.
-- **hap.py output columns** are named from memory and must be checked against the pinned image's real output before parsing is written.
-- **Assumptions:** ADR 0002 (hap.py in Docker), ADR 0003 (evaluation region).
+- **hap.py summary** (verified on the pinned image, ticket 01): rows `Type` in {SNP, INDEL} with `Filter == PASS`; counts `TRUTH.TP`, `TRUTH.FN`, `QUERY.TOTAL`, `QUERY.FP`, `QUERY.UNK`. There is no `QUERY.TP` column: query_tp = QUERY.TOTAL - QUERY.FP - QUERY.UNK (checked against `happy.extended.csv`). Recall, precision and F1 are recomputed from the integer counts (F1 = harmonic mean of precision and recall) and cross-checked against hap.py's 6-decimal METRIC.* values within 1e-6.
+- **Assumptions:** ADR 0002 (hap.py in Docker, matching engine xcmp, pending human ratification), ADR 0003 (evaluation region). Metrics are xcmp-based.
 
 ## 4. Engineering requirements
 
@@ -37,7 +37,7 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
 
 ## 5. Feedback loop
 
-`uv run pytest -m "not docker"` covers region derivation, contig checks and summary parsing on the tiny fixtures, within `feedback_loop.max_seconds` (60 s). `uv run pytest -m docker` runs the tiny end-to-end through hap.py. It is not yet measured whether that fits 60 s on arm64 emulation with a cached image. If it does not, the docker run is a separate, slower check and a ticket records that.
+`uv run pytest -m "not docker"` covers region derivation, contig checks and summary parsing on the tiny fixtures, within `feedback_loop.max_seconds` (60 s). `uv run pytest -m docker` runs the tiny end-to-end through hap.py. Measured in ticket 01: the two docker tests take about 17 s on arm64 emulation with the image cached, so they fit the 60 s limit.
 
 ## 6. Out of scope
 
@@ -51,7 +51,8 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 | Reference FASTA path and checksum | user | needs-human, any hap.py run |
 | GIAB source and release of `dl/` files | user | no |
 | Is the `noinconsistent` BED the intended confident region | user | no, check before reporting |
-| Pinned hap.py image and digest | agent, ticket 1 | blocks Docker tests |
+| ~~Pinned hap.py image and digest~~ | agent | resolved in ticket 01 (ADR 0002) |
+| Ratify xcmp or move to vcfeval | user | needs-human, before ticket 07 |
 
 ## 8. Data policy note
 
@@ -59,7 +60,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 
 ## Tickets
 
-- [ ] 01 first-version-end-to-end
+- [x] 01 first-version-end-to-end (pending merge)
 - [ ] 02 evaluation-region
 - [ ] 03 contig-checks
 - [ ] 04 invariants-and-provenance

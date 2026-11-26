@@ -11,3 +11,7 @@ Before running hap.py, error clearly if contig names or lengths differ between t
 **Test that fails first:** A mismatched-name fixture currently reaches hap.py and returns zero matches; the test expects an error.
 
 **Done when:** Each failing fixture raises the expected error before any container starts.
+
+## Added from ticket 01 review
+
+Also record how a chr/no-chr mismatch behaves in hap.py today (error, or everything FN/UNK) before adding the check.
