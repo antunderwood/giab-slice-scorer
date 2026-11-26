@@ -56,3 +56,16 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 ## 8. Data policy note
 
 `restricted`. Fixtures are hand-written or synthetic. `dl/` records are never printed or committed, and outputs hold counts only.
+
+## Tickets
+
+- [ ] 01 first-version-end-to-end
+- [ ] 02 evaluation-region
+- [ ] 03 contig-checks
+- [ ] 04 invariants-and-provenance
+- [ ] 05 edge-inputs
+- [ ] 06 confident-region-and-provenance (needs-human)
+- [ ] 07 real-run-hg002-chr20 (needs-human)
+- [ ] 08 packaging-and-checks
+
+Details in `docs/issues/`.

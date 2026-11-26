@@ -1,0 +1,13 @@
+Part of: docs/spec.md
+Blocked by: docs/issues/01-*.md
+Labels: bio:ticket
+
+# 03. Fail fast on contig mismatches
+
+Before running hap.py, error clearly if contig names or lengths differ between truth, query, BED and FASTA, or if truth and query share no contig (`1` vs `chr1`).
+
+**Independent check:** Hand-written failing fixtures, each with the expected error message.
+
+**Test that fails first:** A mismatched-name fixture currently reaches hap.py and returns zero matches; the test expects an error.
+
+**Done when:** Each failing fixture raises the expected error before any container starts.

@@ -1,0 +1,13 @@
+Part of: docs/spec.md
+Blocked by: docs/issues/04-*.md, docs/issues/05-*.md, docs/issues/06-*.md
+Labels: bio:ticket, bio:needs-human
+
+# 07. Real run on the HG002 chr20 window
+
+Human supplies the caller VCF (with caller, version and reference) and the GRCh38 no_alt FASTA with checksum. Run the CLI, measure time and memory against the spec targets (under 10 min, under 8 GB, unmeasured guesses), apply the plausibility bounds (SNV above 0.99, INDEL above 0.95) and record the result as counts only. No variant records in the repo or transcript.
+
+**Independent check:** Plausibility bounds from the spec; not an exact match.
+
+**Test that fails first:** Not code; a miss means investigate.
+
+**Done when:** Result and measurements recorded in `docs/scoping/` or a log, counts only.
