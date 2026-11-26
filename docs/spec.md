@@ -16,8 +16,8 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
   - Truth VCF (uncompressed or bgzip), query VCF, BED, reference FASTA with `.fai`.
   - Reference is GRCh38 no_alt analysis set, `chr` contig names. Annotation not applicable.
   - VCF POS is 1-based. BED is 0-based half-open. Internal intervals are 0-based half-open.
-- **Evaluation region (ADR 0003):** per truth contig, window = [min POS - 1, max(POS + len(REF) - 1)) as 0-based half-open, intersected with the BED, written to `region.bed` and reported with interval count and total bases.
-- **Outputs:** `summary.tsv` with one row per type (SNP, INDEL) and columns truth_tp, truth_fn, query_tp, query_fp, recall, precision, f1. `provenance.json` holds the hap.py version, image digest, command line, region interval and bases, and sha256 of every input. Raw hap.py files are kept. No per-variant records.
+- **Evaluation region (ADR 0003):** per truth contig, over PASS (or unfiltered) truth records, window = [min POS - 1, max(POS + len(REF) - 1)) as 0-based half-open, intersected with the BED, written to `region.bed` and reported (log now, `provenance.json` in ticket 04) with interval count and total bases.
+- **Outputs:** `summary.tsv` with one row per type (SNP, INDEL) and columns truth_tp, truth_fn, query_tp, query_fp, recall, precision, f1. `region.bed` (the evaluation region) is written beside it. `provenance.json` holds the hap.py version, image digest, command line, region interval and bases, and sha256 of every input. Raw hap.py files are kept. No per-variant records.
 - **Rules that must always hold, each a pass/fail check:**
   1. truth_tp + truth_fn equals the truth records in the evaluation region, per type.
   2. recall = truth_tp / (truth_tp + truth_fn) and precision = query_tp / (query_tp + query_fp), recomputed from the counts and equal to the reported values to 1e-9. Records outside the region or unknown to hap.py are excluded from the denominators.
@@ -31,7 +31,7 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
 ## 4. Engineering requirements
 
 - Library: `compare(truth, query, bed, reference, out_dir) -> Summary` (typed). The CLI is a thin wrapper, name to be agreed in tickets.
-- Python >= 3.12 (as in `pyproject.toml`), uv, pytest, ruff, pyright. Dependency: pysam for headers and contig checks only.
+- Python >= 3.12 (as in `pyproject.toml`), uv, pytest, ruff, pyright. Dependency: pysam for reading truth records (window) and, in ticket 03, headers and contig checks.
 - Platforms: macOS arm64 (amd64 image under emulation) and linux x86_64. Docker required at run time.
 - Target for the real run on the 1.9 Mb window: under 10 min and under 8 GB RAM on this laptop. These are guesses to be measured.
 
@@ -61,7 +61,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 ## Tickets
 
 - [x] 01 first-version-end-to-end (pending merge)
-- [ ] 02 evaluation-region
+- [x] 02 evaluation-region (pending merge)
 - [ ] 03 contig-checks
 - [ ] 04 invariants-and-provenance
 - [ ] 05 edge-inputs

@@ -73,6 +73,7 @@ truth = [
     (snv(280), "0/1", "PASS"),  # T7 outside BED, in both files
 ]
 query = [
+    (snv(5), "0/1", "PASS"),  # Q5 before the truth window: unassessed (UNK), not an FP
     (snv(20), "0/1", "PASS"),  # T1
     (snv(40), "0/1", "PASS"),  # T2 het vs truth hom
     ((105, "A", "AA"), "0/1", "PASS"),  # T5 right-shifted: same haplotype

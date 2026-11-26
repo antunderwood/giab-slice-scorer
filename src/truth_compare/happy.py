@@ -1,10 +1,14 @@
 """Run hap.py (pinned image, Docker) and parse its summary into per-type counts."""
 
 import csv
+import logging
 import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from truth_compare.errors import HappyError
+from truth_compare.region import derive_region, write_bed
 
 # BioContainers hap.py 0.3.15, linux/amd64 (emulated on arm64). Re-record tests/test-files/recorded/ if changed.
 IMAGE = "quay.io/biocontainers/hap.py@sha256:d63b963a6cb01b4830393b22369e7b91d298e4156dde353739e74e4cfa4f96d0"
@@ -12,10 +16,7 @@ ENGINE = "xcmp"  # ADR 0002: vcfeval is not usable in this image (no rtg)
 TYPES = ("SNP", "INDEL")
 COLUMNS = ("type", "truth_tp", "truth_fn", "query_tp", "query_fp", "recall", "precision", "f1")
 TOL = 1e-6  # hap.py rounds METRIC.* to 6 decimals
-
-
-class HappyError(Exception):
-    pass
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -91,8 +92,9 @@ def _docker(args: list[str]) -> subprocess.CompletedProcess[str]:
 def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path) -> Summary:
     """Compare query to truth within bed (genotype-aware, PASS only); write summary.tsv and aggregate hap.py files.
 
-    Per-variant output (happy.vcf.gz*) is deleted after parsing (restricted data policy, ADR 0002).
-    The BED is used as the evaluation region as given (truth-window derivation is ticket 02).
+    The evaluation region is the truth window intersected with bed (ADR 0003), written to out_dir/region.bed and
+    passed to hap.py as the confident region. Per-variant output (happy.vcf.gz*) is deleted after parsing
+    (restricted data policy, ADR 0002).
     """
     fai = reference.with_name(reference.name + ".fai")
     for p in (truth, query, bed, reference):
@@ -105,10 +107,19 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
             f"hap.py image not available (is Docker running?); run: docker pull --platform linux/amd64 {IMAGE}"
         )
 
+    region = derive_region(truth, bed)
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    inputs = {"truth": truth, "query": query, "bed": bed, "ref": reference}
+    write_bed(region, out_dir / "region.bed")
+    log.info(
+        "evaluation region: %d interval(s), %d bases (%s)",
+        len(region),
+        sum(i.end - i.start for i in region),
+        ", ".join(sorted({i.contig for i in region})),
+    )
+    inputs = {"truth": truth, "query": query, "ref": reference}
     paths = {role: f"/in/{role}_{p.name}" for role, p in inputs.items()}
+    paths["bed"] = "/out/region.bed"
     mounts = [x for role, p in inputs.items() for x in ("-v", f"{p.resolve()}:{paths[role]}:ro")]
     mounts += ["-v", f"{fai.resolve()}:{paths['ref']}.fai:ro"]  # hap.py cannot write the index into a read-only mount
     r = _docker(
