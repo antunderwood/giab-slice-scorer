@@ -51,7 +51,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 | Reference FASTA path and checksum | user | needs-human, any hap.py run |
 | GIAB source and release of `dl/` files | user | no |
 | ~~Is the `noinconsistent` BED the intended confident region~~ | user | resolved 2026-11-27: confirmed (ticket 06) |
-| Origin of `truth_chr20_slice.vcf` and GIAB source and release of `dl/` | user | unknown; full-VCF record count in ticket 07 |
+| ~~Origin of `truth_chr20_slice.vcf` and GIAB source and release of `dl/`~~ | user | resolved 2026-11-27: GIAB NISTv4.2.1 GRCh38, slice verified identical (ticket 06) |
 | ~~Pinned hap.py image and digest~~ | agent | resolved in ticket 01 (ADR 0002) |
 | ~~Ratify xcmp or move to vcfeval~~ | user | xcmp ratified 2026-11-27; vcfeval comparison is a follow-up |
 
@@ -66,8 +66,8 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 - [x] 03 contig-checks (pending merge)
 - [x] 04 invariants-and-provenance (pending merge)
 - [x] 05 edge-inputs (core, pending merge)
-- [~] 06 confident-region-and-provenance (BED confirmed; GIAB source and release still unknown)
-- [~] 07 real-run-hg002-chr20 (run done with xcmp; engine ratification, vcfeval rerun and slice record count open) (needs-human)
+- [x] 06 confident-region-and-provenance (pending merge)
+- [x] 07 real-run-hg002-chr20 (run done with xcmp, ratified; vcfeval rerun is a follow-up)
 - [x] 08 packaging-and-checks (pending merge)
 - [x] 10 record-level-checks (pending merge; real-data query timing deferred to ticket 07)
 - [x] 09 observed-edge-cases (pending merge)

@@ -17,8 +17,8 @@ reference:
     kind: genome
     organism: Homo sapiens
     assembly: GRCh38                # VCF contig headers: human_GRCh38_no_alt_analysis_set.fasta
-    source: other                   # TODO: GIAB source and release of dl/ unknown (ticket 06); confident BED confirmed: the noinconsistent file
-    release: unknown
+    source: UCSC                    # user-supplied hg38 (chr1-22, X, Y, M; soft-masked); see docs/results; the truth VCF headers name human_GRCh38_no_alt_analysis_set
+    release: hg38 (user supplied, sha256 8d5e868d, 3126890157 bytes)
     contig_style: chr
     # annotation: none recorded
 
@@ -35,3 +35,10 @@ science_reviewer_backup: none
 
 feedback_loop:
   max_seconds: 60
+
+truth:                              # not a reference: where the benchmark files in dl/ come from (ticket 06, verified 2026-11-27)
+  source: GIAB
+  release: NISTv4.2.1
+  url: https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38
+  files: [HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz, HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz.tbi, HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed]
+  slice: truth_chr20_slice.vcf = the full VCF restricted to chr20:85259-1995502 (3279 records, identical)
