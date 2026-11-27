@@ -49,7 +49,7 @@ See the README and `docs/results/` for the real run. Evidence behind the numbers
 - **Review depth:** ticket 08 (README and `--version`) got a lighter review than the others because of a usage limit; tickets 06 and 07 were documentation only and were not independently reviewed.
 - **No property-based tests.** The bio-skills guidance suggests randomised tests of invariants; hand-worked cases and mutation checks were used instead.
 - **Layout:** flat modules rather than the `io/`, `types.py`, `core/` split suggested by `bio-python-package`; not recorded as a decision at the time.
-- **CI and release:** a GitHub Actions workflow was added only at publication and runs the fast checks; there is no PyPI or bioconda release and no changelog.
+- **CI and release:** a GitHub Actions workflow was added only at publication and runs the fast checks (format, lint, pyright, fast tests); its first run on GitHub passed. The Docker end-to-end tests are not run in CI. There is no PyPI or bioconda release and no changelog.
 - **Science scope:** one sample, one chromosome window, DeepVariant 1.0.0 (not a current caller), the xcmp engine only. A vcfeval comparison is listed but not done. Rule 1 is pinned to observed hap.py 0.3.15 xcmp behaviour; a multi-allelic record with only some alleles called, and haploid calls, are assumed from the rule and not observed.
 - **Sign-off:** there was no separate human scientific reviewer (`science_reviewer: none`); the human's sign-offs on expected values were the human oversight.
 - **Provenance of the history:** the published history was rewritten once to use a GitHub noreply address and to remove links to private session transcripts; the content and order of commits are otherwise unchanged.
