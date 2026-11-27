@@ -1,87 +1,68 @@
 """Rules that must always hold (spec section 3): rule 1 (truth counts) and rule 2 (rates from counts)."""
 
 import csv
-import logging
 import math
 from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
 
 from truth_compare.errors import HappyError
-from truth_compare.region import Interval, iter_truth_records
+from truth_compare.region import Interval, iter_truth_records, merge_intervals
 from truth_compare.summary import COLUMNS, TYPES, Summary, rates
 
-log = logging.getLogger(__name__)
 TOL = 1e-9
 
 
 @dataclass(frozen=True)
 class TruthCounts:
-    """Truth records inside the evaluation region: simple SNVs, simple indels, and everything else (multi-allelic,
-    MNP or complex), whose per-type contribution in hap.py is not pinned down yet (ticket 09)."""
+    """Truth records counted by hap.py in the evaluation region, typed by their called alleles."""
 
     snp: int
     indel: int
-    other: int
+    uncalled: int = 0  # records overlapping the region with no called non-reference allele (not counted)
 
 
-def _kind(ref: str, alts: tuple[str, ...]) -> str:
-    if len(alts) != 1 or alts[0] == "*":
-        return "other"
-    alt = alts[0]
-    if len(ref) == 1 and len(alt) == 1 and ref != alt:
-        return "snp"
-    if len(ref) != len(alt) and 1 in (len(ref), len(alt)) and ref[0] == alt[0]:
-        return "indel"
-    return "other"
+RULE1_DEFINITION = (
+    "ref-span overlap, called non-reference allele of the first sample, once per record, SNP if every called ALT has "
+    "REF's length else INDEL; PASS or '.' records; ticket 09, hap.py 0.3.15 xcmp"
+)
 
 
 def count_truth_records(truth: Path, region: list[Interval]) -> TruthCounts:
-    """Count truth records whose 0-based start lies in the region (hap.py's rule for records straddling a region
-    edge is unverified, ticket 09)."""
+    """Independent count of the truth records hap.py assesses (rule 1, pinned by the ticket 09 observations): FILTER
+    PASS or '.', REF span overlapping the region, at least one called non-reference allele in the first sample,
+    counted once. SNP when every called ALT has the length of REF (SNV, hetalt SNV, MNP), INDEL otherwise (indel,
+    mixed, complex)."""
     spans: dict[str, list[tuple[int, int]]] = {}
-    for i in region:
+    for i in merge_intervals(region):  # the lookup below needs sorted, non-overlapping intervals
         spans.setdefault(i.contig, []).append((i.start, i.end))
-    spans = {c: sorted(v) for c, v in spans.items()}  # lookups below need sorted, non-overlapping intervals
     starts = {c: [s for s, _ in v] for c, v in spans.items()}
-    n = {"snp": 0, "indel": 0, "other": 0}
-    for contig, start, _, ref, alts in iter_truth_records(truth):
-        k = bisect_right(starts.get(contig, []), start) - 1
-        if k >= 0 and start < spans[contig][k][1]:
-            n[_kind(ref, alts)] += 1
+    n = {"snp": 0, "indel": 0, "uncalled": 0}
+    for r in iter_truth_records(truth):
+        # the last interval starting before the record's end is the only candidate for an overlap
+        k = bisect_right(starts.get(r.contig, []), r.stop - 1) - 1
+        if k < 0 or spans[r.contig][k][1] <= r.start:
+            continue
+        if not r.called:
+            n["uncalled"] += 1
+        else:
+            n["snp" if all(len(a) == len(r.ref) for a in r.called) else "indel"] += 1
     return TruthCounts(**n)
 
 
 def check_rule1(summary: Summary, counts: TruthCounts) -> dict:
-    """truth_tp + truth_fn equals the truth records of that type in the region. Exact when every region record is
-    simple; otherwise the simple count is a lower bound (error) and simple + other an upper bound (warning).
+    """truth_tp + truth_fn equals the independent count of that type's truth records in the region (exact).
 
-    Returns what was checked (mode, observed and simple counts per type, types above the upper bound), for
-    provenance: "passed" would not say whether the check was exact.
+    Returns the observed and expected counts per type, for provenance.
     """
-    result: dict = {"mode": "exact" if counts.other == 0 else "bounds", "other": counts.other, "above_upper": []}
-    for t, simple in (("SNP", counts.snp), ("INDEL", counts.indel)):
+    result: dict = {"definition": RULE1_DEFINITION, "uncalled_in_region": counts.uncalled}
+    for t, expected in (("SNP", counts.snp), ("INDEL", counts.indel)):
         observed = summary[t].truth_tp + summary[t].truth_fn
-        result[t] = {"observed": observed, "simple": simple}
-        if counts.other == 0 and observed != simple:
+        result[t] = {"observed": observed, "expected": expected}
+        if observed != expected:
             raise HappyError(
-                f"rule 1: {t} truth_tp + truth_fn = {observed} but the evaluation region holds {simple} {t} truth "
-                "records (a dropped row or a region-edge counting difference, see ticket 09)"
-            )
-        if observed < simple:
-            raise HappyError(
-                f"rule 1: {t} truth_tp + truth_fn = {observed} is below the {simple} simple {t} truth records "
-                "in the evaluation region"
-            )
-        if observed > simple + counts.other:
-            result["above_upper"].append(t)
-            log.warning(
-                "rule 1: %s truth_tp + truth_fn = %d is above the upper bound %d (%d simple + %d other records)",
-                t,
-                observed,
-                simple + counts.other,
-                simple,
-                counts.other,
+                f"rule 1: {t} truth_tp + truth_fn = {observed} but the evaluation region holds {expected} {t} truth "
+                "records (a dropped row, or a record hap.py counted differently)"
             )
     return result
 

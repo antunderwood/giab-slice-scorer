@@ -14,3 +14,8 @@ Split out of the ticket 03 review (human decision 2026-11-26: keep ticket 03 hea
 **Independent check:** hand-written failing fixtures with expected errors (contig and REF mismatches), signed off by the human.
 
 **Done when:** each fixture gives the expected error or warning before any container starts; the cost of a full query pass is measured on a realistic VCF.
+
+## Added by ticket 09 (2026-11-27)
+
+- `vcfchecks.check_query_vcf` already streams the query once (duplicates, sample count); extend that pass rather than adding a second one for the record contig checks and the REF spot check, and measure its cost on a realistic VCF.
+- `siteorder.SiteOrder` keeps only the keys at the current position (constant memory) and rejects unsorted input; reuse it for any further record pass.

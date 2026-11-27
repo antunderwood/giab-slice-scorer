@@ -8,11 +8,12 @@ import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 import pysam
 
 from truth_compare.errors import HappyError, fmt_names
+from truth_compare.siteorder import SiteOrder
 
 log = logging.getLogger(__name__)
 
@@ -52,39 +53,84 @@ def write_bed(region: list[Interval], path: Path) -> None:
     path.write_text("".join(f"{i.contig}\t{i.start}\t{i.end}\n" for i in region))
 
 
-def iter_truth_records(truth: Path) -> Iterator[tuple[str, int, int, str, tuple[str, ...]]]:
-    """(contig, start, stop, REF, ALTs) of truth records that are PASS or have no filter set (FILTER '.').
+class TruthRecord(NamedTuple):
+    """A counted truth record. start and stop are 0-based half-open (the REF span); called is the called
+    non-reference alleles of the first sample (empty for 0/0 and ./.)."""
 
-    start and stop are 0-based half-open. Symbolic ALT records and records whose INFO/END differs from
-    POS + len(REF) are rejected: they would widen the window beyond the REF allele.
+    contig: str
+    start: int
+    stop: int
+    ref: str
+    called: tuple[str, ...]
+
+
+def passes_filter(rec: pysam.VariantRecord) -> bool:
+    """FILTER is PASS or '.' (hap.py --pass-only keeps both)."""
+    keys = list(rec.filter.keys())
+    return not keys or keys == ["PASS"]
+
+
+def _called(rec: pysam.VariantRecord, where: str) -> tuple[str, ...]:
+    """Called non-reference alleles of the first sample. A half-call (some alleles called, some missing, or an
+    allele index beyond the record's alleles) is rejected: hap.py never matches it. Phase is ignored."""
+    try:
+        gt: tuple[int | None, ...] = tuple(rec.samples[0]["GT"] or ())
+    except KeyError:
+        raise HappyError(f"{where}: no GT for the first sample at {rec.contig}:{rec.pos}") from None
+    called: list[int] = [i for i in gt if i is not None]
+    if called and len(called) != len(gt):
+        shown = "/".join("." if i is None else str(i) for i in gt)
+        raise HappyError(
+            f"{where}: genotype {shown} at {rec.contig}:{rec.pos} is a half-call or invalid allele index, "
+            "not a valid truth call"
+        )
+    alleles: tuple[str, ...] = tuple(rec.alleles or ())
+    return tuple(alleles[i] for i in sorted(set(called)) if alleles[i] != rec.ref)
+
+
+def iter_truth_records(truth: Path) -> Iterator[TruthRecord]:
+    """Counted truth records (FILTER PASS or '.'), with their called alleles.
+
+    Rejected with HappyError: a truth VCF without exactly one sample or without GT, symbolic ALT, records whose
+    INFO/END differs from POS + len(REF) (they would widen the window), a `*` allele (hap.py drops the record and the
+    matching query call becomes a false positive), truth half-calls, unsorted input and duplicate records.
     """
+    order = SiteOrder(truth)
     try:
         with pysam.VariantFile(str(truth)) as vf:
+            n = len(vf.header.samples)
+            if n != 1:
+                what = "no sample column, so it carries no genotypes" if n == 0 else f"{n} samples; use a single sample"
+                raise HappyError(f"{truth}: truth VCF has {what}")
             for rec in vf:
-                keys = list(rec.filter.keys())
-                if keys and keys != ["PASS"]:
+                if not passes_filter(rec):
                     continue
                 contig, start, stop = str(rec.contig), cast(int, rec.start), cast(int, rec.stop)
-                alts = tuple(rec.alts or ())
+                ref, alts = rec.ref or "", tuple(rec.alts or ())
                 if any(a.startswith("<") for a in alts):
                     raise HappyError(f"{truth}: symbolic ALT {alts} at {contig}:{rec.pos} is not supported")
-                if stop != start + len(rec.ref or ""):
+                if "*" in alts:
+                    raise HappyError(f"{truth}: allele '*' at {contig}:{rec.pos} is not supported in a truth set")
+                if stop != start + len(ref):
                     raise HappyError(f"{truth}: INFO/END at {contig}:{rec.pos} widens the record, not supported")
-                yield contig, start, stop, rec.ref or "", alts
+                order.add(contig, start, ref, alts)
+                yield TruthRecord(contig, start, stop, ref, _called(rec, str(truth)))
     except (ValueError, OSError) as e:
         raise HappyError(f"{truth}: cannot read truth VCF ({e})") from e
 
 
 def truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
-    """[min start, max stop) per contig over the counted truth records (see iter_truth_records)."""
+    """[min start, max stop) per contig over the truth records that carry a called non-reference allele."""
     win: dict[str, tuple[int, int]] = {}
-    for contig, start, stop, _, _ in iter_truth_records(truth):
-        lo, hi = win.get(contig, (start, stop))
-        win[contig] = (min(lo, start), max(hi, stop))
+    for r in iter_truth_records(truth):
+        if not r.called:
+            continue
+        lo, hi = win.get(r.contig, (r.start, r.stop))
+        win[r.contig] = (min(lo, r.start), max(hi, r.stop))
     return win
 
 
-def _merge(intervals: list[Interval]) -> list[Interval]:
+def merge_intervals(intervals: list[Interval]) -> list[Interval]:
     """Merge overlapping and adjacent intervals on each contig."""
     out: list[Interval] = []
     for i in sorted(intervals, key=lambda x: (x.contig, x.start)):
@@ -98,7 +144,7 @@ def _merge(intervals: list[Interval]) -> list[Interval]:
 def derive_region(truth: Path, bed: Path, windows: dict[str, tuple[int, int]] | None = None) -> list[Interval]:
     """Truth window per contig intersected with the BED; raises HappyError if nothing is left."""
     win = windows if windows is not None else truth_windows(truth)
-    intervals = _merge(read_bed(bed))
+    intervals = merge_intervals(read_bed(bed))
     bed_contigs = {i.contig for i in intervals}
     if win and not set(win) & bed_contigs:
         raise HappyError(
