@@ -67,7 +67,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 - [x] 05 edge-inputs (core, pending merge)
 - [ ] 06 confident-region-and-provenance (needs-human)
 - [ ] 07 real-run-hg002-chr20 (needs-human)
-- [ ] 08 packaging-and-checks
+- [x] 08 packaging-and-checks (pending merge)
 - [ ] 10 record-level-checks
 - [ ] 09 observed-edge-cases (needs-human)
 

@@ -1,15 +1,28 @@
 import argparse
 import logging
 import sys
+from importlib import metadata
 from pathlib import Path
 
+import pysam
+
 from truth_compare import HappyError, compare, format_summary
+from truth_compare.happy import IMAGE
+from truth_compare.provenance import HAPPY_VERSION
+
+
+def version_string() -> str:
+    tool = metadata.version("truth-compare")
+    return f"truth-compare {tool}\npysam {pysam.__version__}\nhap.py {HAPPY_VERSION}\nimage {IMAGE}"
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
-        prog="truth-compare", description="Compare a query VCF to a truth VCF with hap.py (Docker)."
+        prog="truth-compare",
+        description="Compare a query VCF to a truth VCF with hap.py (Docker).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,  # keeps --version on separate lines
     )
+    p.add_argument("--version", action="version", version=version_string())
     p.add_argument("--truth", type=Path, required=True)
     p.add_argument("--query", type=Path, required=True)
     p.add_argument(

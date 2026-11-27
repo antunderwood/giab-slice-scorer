@@ -1,0 +1,95 @@
+# truth-compare
+
+Compare a small-variant call set (query VCF) to the HG002 GRCh38 v4.2.1 truth set by wrapping hap.py (run in Docker). It reports SNV and INDEL counts, recall, precision and F1 for the evaluation region only: the truth window intersected with the confident region (see `GLOSSARY.md`). Design: `docs/spec.md`, decisions in `docs/decisions/`.
+
+## Requirements
+
+- Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+- Docker, running. hap.py runs from a pinned image (`truth_compare.happy.IMAGE`, hap.py 0.3.15, referenced by digest). On Apple silicon it runs as amd64 under emulation. Pull it once with `docker pull --platform linux/amd64 <IMAGE>`; the error message printed when it is missing gives the exact command.
+- A GRCh38 reference FASTA with its `.fai` (the no_alt analysis set, `chr` contig names).
+- Truth VCF (plain or bgzip), query VCF and a confident-region BED. VCF headers must carry `##contig` lines (an error otherwise); lengths are strongly recommended, since a contig without one skips the length check with a warning and the build is then not verified.
+
+## Install
+
+```
+uv sync
+```
+
+## Usage
+
+CLI:
+
+```
+uv run truth-compare \
+    --truth truth.vcf.gz --query query.vcf.gz \
+    --bed confident.bed --reference GRCh38.fa --out results/
+uv run truth-compare --version   # package, pysam, hap.py version and pinned image digest
+```
+
+The evaluation region is derived from the truth file and the BED; it is never typed in or defaulted to the whole BED.
+
+Library:
+
+```python
+from pathlib import Path
+from truth_compare import HappyError, compare, format_summary
+
+try:
+    summary = compare(
+        Path("truth.vcf.gz"), Path("query.vcf.gz"), Path("confident.bed"), Path("GRCh38.fa"), Path("results")
+    )
+except HappyError as e:
+    ...  # all expected failures are HappyError
+print(format_summary(summary))
+```
+
+## Outputs
+
+Written to `--out` (outputs of an earlier run in that directory are removed first):
+
+- `summary.tsv`: one row per type (SNP, INDEL), columns `type truth_tp truth_fn query_tp query_fp query_unk fp_gt recall precision f1`. `query_unk` is query calls hap.py did not assess (chiefly outside the evaluation region). `fp_gt` is a subset of `query_fp`. A rate with a zero denominator is `NA` (recall when truth has no variants of the type, precision when the query has no assessed calls of the type). F1 is 0 when exactly one of them is `NA` and `NA` only when both are. This differs from the raw `happy.summary.csv`, which is kept.
+- `region.bed`: the evaluation region (0-based half-open).
+- `provenance.json`: status, the result of each check, hap.py version, image digest and arguments, evaluation region, input checksums (by basename), tool and library versions, git commit. Written on success and on failure after hap.py starts. `summary.tsv` is written only if parsing and the invariant checks pass.
+- Raw hap.py aggregate files. Per-variant output is always deleted.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | success |
+| 1 | `HappyError` (bad inputs, contig mismatch, Docker or hap.py failure, failed check) |
+| 2 | command-line usage error (argparse) |
+
+## Checks and test markers
+
+Fast check, no Docker, a few seconds:
+
+```
+uv run pytest -q
+```
+
+Slower end-to-end tests through hap.py in Docker (marker `docker`, about 80 s for the nine tests on arm64 emulation with the image cached):
+
+```
+uv run pytest -m docker
+```
+
+`-m 'not docker'` is the default in `pyproject.toml`, so a plain `uv run pytest` skips them. Full clean check:
+
+```
+uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest -q
+```
+
+Test inputs are synthetic and hand-written (`tests/test-files/README.md`); the synthetic reference is not GRCh38.
+
+## Data policy
+
+Restricted (`.bio-skills.yaml`). Fixtures are hand-written or synthetic. Real data under `dl/` is never printed or committed, outputs hold counts only, and per-variant hap.py output is deleted.
+
+## Limitations
+
+- Contig checks read VCF headers only. Records using a contig missing from their own header, query records on contigs outside the evaluation region (they become unknown silently) and the sequence-level build (REF alleles) are not verified.
+- The matching engine is hap.py xcmp (ADR 0002); ratification of xcmp against vcfeval is pending, so metrics are xcmp-based.
+- Rule 1 is exact only when every truth record in the region is a simple SNV or indel; otherwise it is checked as bounds. hap.py's handling of records straddling a region edge and of non-simple records is unverified.
+- Open tickets: 06 (confident region and provenance), 09 (observed edge cases), 10 (record-level checks). The real run on HG002 chr20 (07) has not been done.
+- Structural variants, vcfeval, downloading references, per-variant output, stratified metrics and plots are out of scope.
