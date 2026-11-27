@@ -2,6 +2,23 @@
 
 The package was built end to end in one Claude Code session using the bio-skills workflow (the author's Claude Code skills plugin; version 0.5.0 at the start, a 0.6.0 working copy later in the session; its repository is currently private, so there is no public link). The human made every scientific decision and signed off every set of expected values; the agent did the scoping, implementation, review orchestration and record keeping. This page records what was done and how well it worked, including what was not done.
 
+## The exercise
+
+This repository came out of a test of the bio-skills example **"Package: score a VCF against a GIAB truth slice"**: build a small Python command-line tool that compares a VCF with the GIAB HG002 truth set and reports precision and recall, using only the first 2 Mb of chromosome 20 to keep it small. The truth slice here is `chr20:85,259-1,995,502` (3,279 records) of GIAB v4.2.1.
+
+Two honest differences from the "small tool" the exercise describes: the matching itself is done by hap.py (a design decision recorded in the scoping note and ADR 0002) rather than by new code, and the surrounding checks and provenance grew the project to ten tickets because the reviews kept finding things worth guarding.
+
+### What was done, in order
+
+1. **Setup.** Inspected the empty `uv` package (a `pysam` dependency and a `dl/` folder with the GIAB slice, BED and index), interviewed for the project type (python package), data policy (restricted: no records printed or committed), reviewer (none) and tracker (plain files, no remote yet), then wrote `.bio-skills.yaml`, `GLOSSARY.md`, the first decision record and the gitignore guard.
+2. **Scope.** Classified the task as a package, searched for prior art (hap.py, vcfeval, Truvari, nf-core/variantbenchmarking) and read the data headers and aggregate counts only. Found the slice (3,279 PASS records, `chr20:85,259-1,995,502`) next to a genome-wide BED, which would deflate recall if used as is. Decided: wrap hap.py in Docker, library plus CLI, derive the region from the truth, hand-built fixture as the independent check.
+3. **Spec.** Wrote `docs/spec.md` with the problem, outcome, rules that must always hold, interfaces, the fast feedback loop, what is out of scope and the data policy.
+4. **Tickets.** Eight thin end-to-end tickets, the first being a working first version on tiny hand-built fixtures; two more (exact rule 1, record-level checks) were added later from review findings.
+5. **Implementation, ticket by ticket, test first.** First version end to end; evaluation region; edge inputs (empty query, bgzip, undefined rates); contig and length checks; invariants and provenance; observed hap.py edge cases; record-level checks; packaging. Expected values were hand-worked and signed off by the human before code; each ticket was reviewed by three independent reviewers and the findings fixed or recorded.
+6. **Parallel work.** In `all ready` mode two tickets ran as worktree sub-agents (packaging, and a study of hap.py edge cases that became the exact rule 1).
+7. **Real data.** The user had no call set, so a public HG002 DeepVariant 1.0.0 output was used (a first candidate turned out to be HG003 and was rejected); the user supplied the hg38 FASTA; the truth slice and BED were verified against the GIAB source; the engine (xcmp) was ratified; the first real run and its result were recorded.
+8. **Publication.** Cleaned history (noreply identity, private session links removed), MIT licence, CI, README and this record.
+
 ## The workflow, step by step
 
 | bio-skills step | What it produced here |
