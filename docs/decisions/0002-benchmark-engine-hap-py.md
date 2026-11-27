@@ -39,3 +39,5 @@ From 24 synthetic cases (proposal: docs/scoping/2026-11-27-ticket-09-proposal.md
 - Decision (human, 2026-11-27): the tool rejects truth `*` and symbolic alleles, truth half-calls, duplicate truth and query records and a multi-sample query before hap.py runs. The xcmp observations should be rerun on vcfeval when the engine is decided (listed in ticket 07).
 
 - Round 3 (ticket 09 review): a 1/2 hetalt record with two deletions, or a deletion and an insertion, counts once as INDEL on the truth side, while the query record is decomposed into two primitives (INDEL query_tp 2, truth_tp 1; signed off 2026-11-27). So every multi-allelic query record is decomposed, not only the mixed ones. An unphased 1/1 indel counts once on both sides.
+
+- Records on a contig missing from the FASTA (ticket 10, 2026-11-27): hap.py exits 0 and silently drops them, without counting them as QUERY.UNK (hand prediction: non-zero exit or UNK; both wrong). The tool therefore rejects such records itself before hap.py runs.
