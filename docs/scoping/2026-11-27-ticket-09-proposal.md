@@ -3,7 +3,7 @@
 - Date: 2026-11-27
 - Ticket: docs/issues/09-observed-edge-cases.md
 - Status: superseded. This was the candidate proposal; the human signed off the decisions on 2026-11-27 and ticket 09 implemented them (see `docs/issues/09-observed-edge-cases.md`). The per-case observations remain the evidence. Original status: CANDIDATE, nothing signed off, no file under `src/` changed.
-- Base commit: 7de7ade (main)
+- Base: `main` after the ticket 04 merge
 
 ## What was done
 

@@ -1,0 +1,55 @@
+# How this was built
+
+The package was built end to end in one Claude Code session using the [bio-skills](https://github.com/antunderwood/bio-skills) workflow (version 0.5.0). The human made every scientific decision and signed off every set of expected values; the agent did the scoping, implementation, review orchestration and record keeping. This page records what was done and how well it worked, including what was not done.
+
+## The workflow, step by step
+
+| bio-skills step | What it produced here |
+| --- | --- |
+| `bio-setup` | `.bio-skills.yaml` (python package, uv, restricted data policy, GRCh38), `GLOSSARY.md`, decision records, gitignore guard for raw data |
+| `bio-scope` | `docs/scoping/2026-11-26-hg002-truth-comparison.md`: prior art (hap.py, vcfeval, Truvari, nf-core/variantbenchmarking), facts about the inputs, risks, pre-mortem, decision to wrap hap.py instead of writing a matcher |
+| `bio-spec` | `docs/spec.md`: problem, outcome, scientific requirements (rules that must always hold), engineering requirements, feedback loop, out of scope |
+| `bio-tickets` | ten tickets in `docs/issues/`, each with an independent check and the test that must fail first |
+| `bio-implement` | every ticket implemented test first; two tickets ran as parallel worktree sub-agents (`all ready` mode) |
+| `bio-review` | three independent reviewers per ticket: engineering, spec faithfulness, scientific validity |
+| supporting skills | `bio-tdd`, `bio-test-files`, `bio-conventions`, `bio-repro`, `bio-python-package`, `bio-data-policy` applied throughout |
+
+Tickets: 01 first version end to end, 02 evaluation region from the truth window, 03 contig and length checks, 04 invariants and provenance, 05 edge inputs, 06 GIAB provenance, 07 first real run, 08 packaging, 09 observed hap.py edge cases (exact rule 1), 10 record-level contig and REF checks.
+
+## What the final product does
+
+- Runs hap.py 0.3.15 (xcmp, pinned by image digest, amd64 under emulation on Apple silicon) and parses its summary.
+- Derives the evaluation region from the truth records and the confident BED; the region is never typed in.
+- Rejects bad inputs before any container starts: contig, length and BED mismatches, records on contigs missing from the FASTA, REF alleles that disagree with the FASTA, truth `*` and symbolic alleles, half-calls, duplicates, unsorted VCFs, wrong sample counts.
+- Checks its own output: an independent pysam count of the truth records per type must equal hap.py's totals (rule 1); the written rates must recompute from the counts (rule 2); undefined rates are `NA`. If a check fails, `summary.tsv` is not written.
+- Writes `provenance.json` (image digest, hap.py settings, input checksums by basename, region, checks, git state, versions).
+
+## How it performed
+
+See the README and `docs/results/` for the real run. Evidence behind the numbers:
+
+- Rule 1 agreed exactly with hap.py on real data (SNP 2,753 and INDEL 373 truth records, including 23 multi-allelic ones); two reviewers reproduced the counts with separate scripts.
+- The truth slice was verified byte for byte against the GIAB source (same 3,279 records, same BED checksum).
+- 175 fast tests (about 2 seconds) and 30 Docker end-to-end tests (about 5 minutes); ruff and pyright clean.
+
+## Software development practices actually followed
+
+- **Specification before code, decisions on record.** Spec, scoping note and four decision records (data policy, engine, region, and amendments) kept current as facts changed.
+- **Tests first, per ticket, in separate commits.** Each ticket was merged as a tests commit (red) then an implementation commit (green); the git history shows the order.
+- **Independent expected values.** Expected counts were hand-worked and signed off before hap.py ran on them (25 hap.py runs in the ticket 09 study alone). When hap.py disagreed with a hand value, the observed value went to the human for sign-off; no expected value was edited to make a test pass.
+- **Mutation checking.** For each new branch the code was deliberately broken to confirm a test fails; surviving mutants produced new tests (for example the BED boundary off-by-one, a missing `INFO/END` case, lower-case REF).
+- **Three-axis review of every substantial change.** Real defects it found: a wrong F1 formula, false rule 1 failures on valid truth records, false REF rejections for records with `INFO/END`, a failed check that left `summary.tsv` behind, a REF sample that never touched the evaluated contig, stale and missing documentation.
+- **Fail closed and fail early.** Inputs are rejected before Docker; failures write a `failed` provenance and no result file; errors are single readable lines with file and position.
+- **Reproducibility.** `uv.lock` committed, hap.py pinned by digest, a recorded hap.py output fixture whose digest a test checks, provenance on every run, a clean-copy install check.
+- **Data policy.** Restricted: fixtures are synthetic or hand-written, real GIAB and caller data stay out of the repository, results are counts only.
+- **Honest records.** Surprises are written down where they happened (for example: a candidate query turned out to be HG003, hap.py silently drops records on contigs missing from the reference, my hand predictions about hap.py were wrong in 7 of 28 cases).
+
+## Gaps and limits (not done, or done less fully)
+
+- **Review depth:** ticket 08 (README and `--version`) got a lighter review than the others because of a usage limit; tickets 06 and 07 were documentation only and were not independently reviewed.
+- **No property-based tests.** The bio-skills guidance suggests randomised tests of invariants; hand-worked cases and mutation checks were used instead.
+- **Layout:** flat modules rather than the `io/`, `types.py`, `core/` split suggested by `bio-python-package`; not recorded as a decision at the time.
+- **CI and release:** a GitHub Actions workflow was added only at publication and runs the fast checks; there is no PyPI or bioconda release and no changelog.
+- **Science scope:** one sample, one chromosome window, DeepVariant 1.0.0 (not a current caller), the xcmp engine only. A vcfeval comparison is listed but not done. Rule 1 is pinned to observed hap.py 0.3.15 xcmp behaviour; a multi-allelic record with only some alleles called, and haploid calls, are assumed from the rule and not observed.
+- **Sign-off:** there was no separate human scientific reviewer (`science_reviewer: none`); the human's sign-offs on expected values were the human oversight.
+- **Provenance of the history:** the published history was rewritten once to use a GitHub noreply address and to remove links to private session transcripts; the content and order of commits are otherwise unchanged.

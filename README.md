@@ -1,6 +1,23 @@
-# truth-compare
+# giab-slice-scorer
 
-Compare a small-variant call set (query VCF) to the HG002 GRCh38 v4.2.1 truth set by wrapping hap.py (run in Docker). It reports SNV and INDEL counts, recall, precision and F1 for the evaluation region only: the truth window intersected with the confident region (see `GLOSSARY.md`). Design: `docs/spec.md`, decisions in `docs/decisions/`.
+Score a small-variant VCF against a slice of the GIAB HG002 GRCh38 truth set. The Python package is `truth-compare` (CLI `truth-compare`): it wraps hap.py (run in Docker), checks every input before hap.py starts, and reports SNV and INDEL counts, recall, precision and F1 for the evaluation region only (the truth window intersected with the GIAB confident region), with a `provenance.json` that records how the result was made. Design: `docs/spec.md`, decisions in `docs/decisions/`.
+
+This repository was built with [bio-skills](https://github.com/antunderwood/bio-skills) in Claude Code: scoped, specified, ticketed, implemented test-first and reviewed on three axes (engineering, spec faithfulness, scientific validity). See [`docs/how-it-was-built.md`](docs/how-it-was-built.md) for the process, the evidence and the honest gaps.
+
+## Result at a glance
+
+First real run: DeepVariant 1.0.0 calls for HG002 (public case-study output, chr20) against the GIAB v4.2.1 truth, 1.79 Mb evaluation region, counts only:
+
+| Type | Truth TP / FN | Recall | Precision | F1 |
+| --- | --- | --- | --- | --- |
+| SNP | 2,726 / 27 | 0.9902 | 1.0000 | 0.9951 |
+| INDEL | 372 / 1 | 0.9973 | 1.0000 | 0.9987 |
+
+All checks passed, including an independent count of the truth records that equals hap.py's totals exactly. The whole run took under 3 minutes. Details, input checksums and caveats (xcmp engine, small window, old caller): [`docs/results/2026-11-27-hg002-chr20-deepvariant-1.0.0.md`](docs/results/2026-11-27-hg002-chr20-deepvariant-1.0.0.md).
+
+## Test data
+
+The GIAB benchmark files are not redistributed here (`dl/` is gitignored). Public source: `https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/AshkenazimTrio/HG002_NA24385_son/NISTv4.2.1/GRCh38` (`HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz`, its `.tbi`, and `HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed`). The tests run on small synthetic fixtures in `tests/test-files/`; the one test that needs the real slice skips when `dl/` is absent.
 
 ## Requirements
 
@@ -93,3 +110,7 @@ Restricted (`.bio-skills.yaml`). Fixtures are hand-written or synthetic. Real da
 - Rule 1 is exact (REF-span overlap, at least one called non-reference allele, one count per record; see `docs/spec.md`) and rests on hap.py 0.3.15 xcmp observations; vcfeval has not been checked. Truth `*` and symbolic alleles, half-calls, duplicates and unsorted input, a truth or query without exactly one sample, and duplicate query records are rejected before hap.py runs. Typing a multi-allelic record with only some ALTs called is assumed, not observed.
 - No open tickets. The first real run (DeepVariant 1.0.0 HG002 against the GIAB v4.2.1 chr20 slice) is in `docs/results/2026-11-27-hg002-chr20-deepvariant-1.0.0.md`; a vcfeval comparison is a listed follow-up (ADR 0002).
 - Structural variants, vcfeval, downloading references, per-variant output, stratified metrics and plots are out of scope.
+
+## Licence
+
+MIT, see `LICENSE`.

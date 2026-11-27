@@ -1,11 +1,18 @@
 [project]
 name = "truth-compare"
 version = "0.1.0"
-description = "Compare a small-variant call set to the HG002 truth set by wrapping hap.py"
+description = "Score a small-variant VCF against a GIAB HG002 truth slice by wrapping hap.py, with fail-fast input checks and provenance"
 requires-python = ">=3.12"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Anthony Underwood" }]
 dependencies = [
     "pysam>=0.24.1",
 ]
+
+[project.urls]
+Repository = "https://github.com/antunderwood/giab-slice-scorer"
 
 [project.scripts]
 truth-compare = "truth_compare.cli:main"

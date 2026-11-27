@@ -1,6 +1,6 @@
 # Real run: DeepVariant 1.0.0 HG002 against the GIAB v4.2.1 chr20 slice
 
-Date 2026-11-27. Counts only; no variant records. Run by `truth-compare` at commit `53c647f` (clean tree), engine hap.py 0.3.15 xcmp (ADR 0002, still to be ratified), image digest `sha256:d63b963a...`, linux/amd64 under emulation.
+Date 2026-11-27. Counts only; no variant records. Run by `truth-compare` at the commit that merged ticket 10 (clean working tree), engine hap.py 0.3.15 xcmp (ADR 0002, still to be ratified), image digest `sha256:d63b963a...`, linux/amd64 under emulation.
 
 ## Inputs (all outside the repo)
 
