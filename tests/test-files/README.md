@@ -28,10 +28,10 @@ All files are synthetic (kind: synthetic reference plus hand-designed variants; 
 
 ## Expected counts (evaluation region = truth window [19, 280) intersected with confident.bed = chr20 [19, 250), PASS only, genotype-aware)
 
-| Type | truth_tp | truth_fn | query_tp | query_fp |
-| --- | --- | --- | --- | --- |
-| SNP | 1 (T1) | 2 (T2, T3) | 1 (T1) | 3 (T2, Q1, Q4) |
-| INDEL | 2 (T4, T5) | 1 (T6) | 2 (T4, T5) | 1 (Q2) |
+| Type | truth_tp | truth_fn | query_tp | query_fp | query_unk | fp_gt |
+| --- | --- | --- | --- | --- | --- | --- |
+| SNP | 1 (T1) | 2 (T2, T3) | 1 (T1) | 3 (T2, Q1, Q4) | 2 (Q5, T7: outside the evaluation region) | 1 (T2: genotype mismatch) |
+| INDEL | 2 (T4, T5) | 1 (T6) | 2 (T4, T5) | 1 (Q2) | 0 | 0 |
 
 SNP recall 1/3, precision 1/4, F1 2/7. INDEL recall 2/3, precision 2/3, F1 2/3. Precision differs from recall for SNP on purpose, so swapped fields fail.
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from truth_compare import HappyError
-from truth_compare.region import Interval, _truth_windows, derive_region, read_bed, write_bed
+from truth_compare.region import Interval, derive_region, read_bed, truth_windows, write_bed
 
 DL = Path(__file__).parent.parent / "dl"
 
@@ -140,7 +140,7 @@ DL_BED = DL / "HG002_GRCh38_1_22_v4.2.1_benchmark_noinconsistent.bed"
 def test_real_truth_slice_window_and_region():
     # Independent values computed with awk on dl/ (aggregates only, no records printed): window [85258, 1995502),
     # intersection with the benchmark BED: 296 intervals, 1,792,121 bases.
-    assert _truth_windows(DL_TRUTH) == {"chr20": (85258, 1995502)}
+    assert truth_windows(DL_TRUTH) == {"chr20": (85258, 1995502)}
     region = derive_region(DL_TRUTH, DL_BED)
     assert {i.contig for i in region} == {"chr20"}
     assert min(i.start for i in region) >= 85258 and max(i.end for i in region) <= 1995502

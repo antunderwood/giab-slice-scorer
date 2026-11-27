@@ -5,6 +5,7 @@ Internal convention: 0-based half-open intervals. VCF POS (1-based) is converted
 """
 
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -51,12 +52,12 @@ def write_bed(region: list[Interval], path: Path) -> None:
     path.write_text("".join(f"{i.contig}\t{i.start}\t{i.end}\n" for i in region))
 
 
-def _truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
-    """[min start, max stop) per contig over truth records that are PASS or have no filter set (FILTER '.').
+def iter_truth_records(truth: Path) -> Iterator[tuple[str, int, int, str, tuple[str, ...]]]:
+    """(contig, start, stop, REF, ALTs) of truth records that are PASS or have no filter set (FILTER '.').
 
-    Symbolic ALT records and records whose INFO/END differs from POS + len(REF) are rejected: they would widen
-    the window beyond the REF allele."""
-    win: dict[str, tuple[int, int]] = {}
+    start and stop are 0-based half-open. Symbolic ALT records and records whose INFO/END differs from
+    POS + len(REF) are rejected: they would widen the window beyond the REF allele.
+    """
     try:
         with pysam.VariantFile(str(truth)) as vf:
             for rec in vf:
@@ -64,14 +65,22 @@ def _truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
                 if keys and keys != ["PASS"]:
                     continue
                 contig, start, stop = str(rec.contig), cast(int, rec.start), cast(int, rec.stop)
-                if any(a.startswith("<") for a in rec.alts or ()):
-                    raise HappyError(f"{truth}: symbolic ALT {rec.alts} at {contig}:{rec.pos} is not supported")
+                alts = tuple(rec.alts or ())
+                if any(a.startswith("<") for a in alts):
+                    raise HappyError(f"{truth}: symbolic ALT {alts} at {contig}:{rec.pos} is not supported")
                 if stop != start + len(rec.ref or ""):
                     raise HappyError(f"{truth}: INFO/END at {contig}:{rec.pos} widens the record, not supported")
-                lo, hi = win.get(contig, (start, stop))
-                win[contig] = (min(lo, start), max(hi, stop))
+                yield contig, start, stop, rec.ref or "", alts
     except (ValueError, OSError) as e:
         raise HappyError(f"{truth}: cannot read truth VCF ({e})") from e
+
+
+def truth_windows(truth: Path) -> dict[str, tuple[int, int]]:
+    """[min start, max stop) per contig over the counted truth records (see iter_truth_records)."""
+    win: dict[str, tuple[int, int]] = {}
+    for contig, start, stop, _, _ in iter_truth_records(truth):
+        lo, hi = win.get(contig, (start, stop))
+        win[contig] = (min(lo, start), max(hi, stop))
     return win
 
 
@@ -86,9 +95,9 @@ def _merge(intervals: list[Interval]) -> list[Interval]:
     return out
 
 
-def derive_region(truth: Path, bed: Path) -> list[Interval]:
+def derive_region(truth: Path, bed: Path, windows: dict[str, tuple[int, int]] | None = None) -> list[Interval]:
     """Truth window per contig intersected with the BED; raises HappyError if nothing is left."""
-    win = _truth_windows(truth)
+    win = windows if windows is not None else truth_windows(truth)
     intervals = _merge(read_bed(bed))
     bed_contigs = {i.contig for i in intervals}
     if win and not set(win) & bed_contigs:

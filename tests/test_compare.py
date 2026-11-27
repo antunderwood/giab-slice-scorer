@@ -13,7 +13,7 @@ from truth_compare import HappyError, compare, format_summary, parse_summary
 from truth_compare.cli import main
 
 FILES = Path(__file__).parent / "test-files"
-COLUMNS = ["type", "truth_tp", "truth_fn", "query_tp", "query_fp", "recall", "precision", "f1"]
+COLUMNS = ["type", "truth_tp", "truth_fn", "query_tp", "query_fp", "query_unk", "fp_gt", "recall", "precision", "f1"]
 # Hand-derived from the counts (README.md): recall = tp/(tp+fn), precision = query_tp/(query_tp+fp), F1 = harmonic mean.
 RATES = {"SNP": (1 / 3, 1 / 4, 2 / 7), "INDEL": (2 / 3, 2 / 3, 2 / 3)}
 HEADER = "\t".join(COLUMNS)
@@ -41,12 +41,12 @@ def test_format_summary_has_spec_columns():
     lines = format_summary(parse_summary(FILES / "recorded" / "happy.summary.csv")).splitlines()
     assert lines[0] == HEADER
     assert [line.split("\t")[0] for line in lines[1:]] == ["SNP", "INDEL"]
-    assert lines[1].split("\t")[1:5] == ["1", "2", "1", "3"]
+    assert lines[1].split("\t")[1:7] == ["1", "2", "1", "3", "2", "1"]
 
 
 def write_csv(path: Path, rows: list[str]) -> Path:
-    head = "Type,Filter,TRUTH.TOTAL,TRUTH.TP,TRUTH.FN,QUERY.TOTAL,QUERY.FP,QUERY.UNK,METRIC.Recall,METRIC.Precision,METRIC.F1_Score"
-    path.write_text("\n".join([head, *rows]) + "\n")
+    head = "Type,Filter,TRUTH.TOTAL,TRUTH.TP,TRUTH.FN,QUERY.TOTAL,QUERY.FP,QUERY.UNK,METRIC.Recall,METRIC.Precision,METRIC.F1_Score,FP.gt"
+    path.write_text("\n".join([head, *[r + ",0" for r in rows]]) + "\n")
     return path
 
 
@@ -102,7 +102,7 @@ def test_compare_matches_hand_counts(tmp_path, caplog):
     assert list(rows[0]) == COLUMNS
     assert [r["type"] for r in rows] == ["SNP", "INDEL"]
     for r in rows:
-        assert {k: int(r[k]) for k in COLUMNS[1:5]} == expected()[r["type"]]
+        assert {k: int(r[k]) for k in COLUMNS[1:7]} == expected()[r["type"]]
         assert (float(r["recall"]), float(r["precision"]), float(r["f1"])) == pytest.approx(RATES[r["type"]], abs=1e-12)
     # evaluation region = truth window [19, 280) intersected with the BED [0, 250); Q5 at POS 5 is outside it
     assert (tmp_path / "region.bed").read_text() == "chr20\t19\t250\n"

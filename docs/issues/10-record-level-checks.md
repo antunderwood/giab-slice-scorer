@@ -9,7 +9,7 @@ Split out of the ticket 03 review (human decision 2026-11-26: keep ticket 03 hea
 - Stream the query and truth records once: error if a record uses a contig missing from the FASTA (headers can disagree with records, for example query records on `1` under a `chr1` header currently pass); error if no query record contig is among the evaluation-region contigs (replaces the nearly vacuous header share check); count query records on contigs with no evaluation region and warn with the count and names (silent UNK today). Alternative for indexed files: `pysam.TabixFile(query).contigs`.
 - REF spot check: compare `rec.ref` of the first N PASS records of truth and query with `pysam.FastaFile(reference)`; fail above a mismatch threshold, ignoring N bases. Verifies the coordinates actually used, not the header (same-length GRCh38 variants, reheadered VCFs). Whether hap.py itself rejects or counts REF mismatches is unverified.
 - Revisit the decoy, alt and HLA false rejection: a query called on hs38DH or Broad's assembly 38 reference names contigs not in the no_alt FASTA and is rejected today by the header check. Option: error only when records use missing contigs, warn for header-only extras.
-- Decide whether `summary.tsv` or `provenance.json` carries the evaluated contig list (ticket 04).
+- The evaluated contig list is in `provenance.json` (`region.contigs`, decided in ticket 04); extend it with the contigs seen in query records once the record pass exists.
 
 **Independent check:** hand-written failing fixtures with expected errors (contig and REF mismatches), signed off by the human.
 
