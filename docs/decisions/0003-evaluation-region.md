@@ -30,4 +30,4 @@ Precision is also evaluated only inside this window, so query calls outside it a
 - **FILTER '.'.** Truth records with FILTER '.' extend the window; hap.py's treatment is unverified (ticket 09). All 3,279 slice records are PASS.
 - **Symbolic ALT or INFO/END** records in a truth would widen the window (pysam stop uses END); they are rejected with `HappyError` (ticket 05): any counted truth record whose stop differs from POS + len(REF).
 - **Full-genome truth later.** The window then becomes effectively the whole BED, so a query that covers only part of the genome would deflate recall.
-- **Scope of results.** Metrics are recall and precision within the evaluation region (window intersected with BED), not chr20-wide or genome-wide. `summary.tsv` does not carry the region until ticket 04; until then it is in `region.bed` and the INFO log line.
+- **Scope of results.** Metrics are recall and precision within the evaluation region (window intersected with BED), not chr20-wide or genome-wide. `summary.tsv` does not carry the region; it is in `region.bed`, the INFO log line and `provenance.json` (`region`, ticket 04).
