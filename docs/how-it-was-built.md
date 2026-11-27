@@ -1,6 +1,6 @@
 # How this was built
 
-The package was built end to end in one Claude Code session using the [bio-skills](https://github.com/antunderwood/bio-skills) workflow (version 0.5.0). The human made every scientific decision and signed off every set of expected values; the agent did the scoping, implementation, review orchestration and record keeping. This page records what was done and how well it worked, including what was not done.
+The package was built end to end in one Claude Code session using the bio-skills workflow (the author's Claude Code skills plugin; version 0.5.0 at the start, a 0.6.0 working copy later in the session; its repository is currently private, so there is no public link). The human made every scientific decision and signed off every set of expected values; the agent did the scoping, implementation, review orchestration and record keeping. This page records what was done and how well it worked, including what was not done.
 
 ## The workflow, step by step
 
@@ -34,7 +34,7 @@ See the README and `docs/results/` for the real run. Evidence behind the numbers
 
 ## Software development practices actually followed
 
-- **Specification before code, decisions on record.** Spec, scoping note and four decision records (data policy, engine, region, and amendments) kept current as facts changed.
+- **Specification before code, decisions on record.** The spec, a scoping note and three decision records (data policy, matching engine, evaluation region) were kept current as facts changed.
 - **Tests first, per ticket, in separate commits.** Each ticket was merged as a tests commit (red) then an implementation commit (green); the git history shows the order.
 - **Independent expected values.** Expected counts were hand-worked and signed off before hap.py ran on them (25 hap.py runs in the ticket 09 study alone). When hap.py disagreed with a hand value, the observed value went to the human for sign-off; no expected value was edited to make a test pass.
 - **Mutation checking.** For each new branch the code was deliberately broken to confirm a test fails; surviving mutants produced new tests (for example the BED boundary off-by-one, a missing `INFO/END` case, lower-case REF).
@@ -42,7 +42,7 @@ See the README and `docs/results/` for the real run. Evidence behind the numbers
 - **Fail closed and fail early.** Inputs are rejected before Docker; failures write a `failed` provenance and no result file; errors are single readable lines with file and position.
 - **Reproducibility.** `uv.lock` committed, hap.py pinned by digest, a recorded hap.py output fixture whose digest a test checks, provenance on every run, a clean-copy install check.
 - **Data policy.** Restricted: fixtures are synthetic or hand-written, real GIAB and caller data stay out of the repository, results are counts only.
-- **Honest records.** Surprises are written down where they happened (for example: a candidate query turned out to be HG003, hap.py silently drops records on contigs missing from the reference, my hand predictions about hap.py were wrong in 7 of 28 cases).
+- **Honest records.** Surprises are written down where they happened (for example: a candidate query turned out to be HG003, hap.py silently drops records on contigs missing from the reference, the hand-worked predictions about hap.py disagreed with its behaviour in 8 of 28 edge cases).
 
 ## Gaps and limits (not done, or done less fully)
 

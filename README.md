@@ -2,7 +2,7 @@
 
 Score a small-variant VCF against a slice of the GIAB HG002 GRCh38 truth set. The Python package is `truth-compare` (CLI `truth-compare`): it wraps hap.py (run in Docker), checks every input before hap.py starts, and reports SNV and INDEL counts, recall, precision and F1 for the evaluation region only (the truth window intersected with the GIAB confident region), with a `provenance.json` that records how the result was made. Design: `docs/spec.md`, decisions in `docs/decisions/`.
 
-This repository was built with [bio-skills](https://github.com/antunderwood/bio-skills) in Claude Code: scoped, specified, ticketed, implemented test-first and reviewed on three axes (engineering, spec faithfulness, scientific validity). See [`docs/how-it-was-built.md`](docs/how-it-was-built.md) for the process, the evidence and the honest gaps.
+This repository was built with bio-skills (the author's Claude Code skills plugin for bioinformatics; its repository is currently private) in Claude Code: scoped, specified, ticketed, implemented test-first and reviewed on three axes (engineering, spec faithfulness, scientific validity). See [`docs/how-it-was-built.md`](docs/how-it-was-built.md) for the process, the evidence and the honest gaps.
 
 ## Result at a glance
 
