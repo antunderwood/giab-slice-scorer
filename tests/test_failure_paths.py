@@ -48,6 +48,18 @@ def test_success_with_fake_docker(tmp_path, monkeypatch):
     assert p["checks"]["rule1"]["uncalled_in_region"] == 0
     assert p["checks"]["rule2"] == "passed" and "rates_vs_happy" in p["checks"]
     assert p["region"]["contigs"] == ["chr20"]
+    # R10: the REF spot check is recorded (hand-counted: 7 PASS truth records of which 6 overlap the region [19, 250),
+    # 9 PASS query records of which 7 overlap it; all REF alleles match the synthetic reference)
+    for role, n in (("truth", 6), ("query", 7)):
+        ref_check = p["checks"]["ref_check"][role]
+        assert (ref_check["checked"], ref_check["mismatches"], ref_check["n"], ref_check["max_fraction"]) == (
+            n,
+            0,
+            1000,
+            0.01,
+        )
+        assert ref_check["contigs"] == {"chr20": ref_check["contigs"]["chr20"]}
+    assert p["checks"]["query_records"] == {"on_region_contigs": {"chr20": 9}, "off_region_contigs": {}}
     assert p["docker"] == {"platform": "linux/amd64", "image_id": "sha256:cafe"}
     assert not list(tmp_path.glob("*.vcf.gz*"))  # per-variant output removed
     assert (tmp_path / "summary.tsv").exists()

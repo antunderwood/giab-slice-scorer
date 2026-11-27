@@ -42,22 +42,31 @@ def bed(path: Path, text: str) -> Path:
     return path
 
 
-def run(tmp_path, truth_header, query_header, bed_text="chr1\t0\t100\nchr2\t0\t100\n", contigs=None, records=None):
+def run(
+    tmp_path,
+    truth_header,
+    query_header,
+    bed_text="chr1\t0\t100\nchr2\t0\t100\n",
+    contigs=None,
+    records=None,
+    query_records=(),
+):
     records = records or [("chr1", 10)]
     truth = vcf(tmp_path / "t.vcf", truth_header, records)
-    query = vcf(tmp_path / "q.vcf", query_header)
+    query = vcf(tmp_path / "q.vcf", query_header, list(query_records))
     return compare(
         truth, query, bed(tmp_path / "b.bed", bed_text), fasta(tmp_path, contigs or FASTA_CONTIGS), tmp_path / "out"
     )
 
 
-def test_a_query_header_names_not_in_fasta(tmp_path):
-    with pytest.raises(HappyError, match=r"query.*\b1\b.*not in the FASTA.*chr"):
-        run(tmp_path, {"chr1": 100}, {"1": 100})
+def test_a_query_records_on_contig_not_in_fasta(tmp_path):
+    # changed by the ticket 10 decision: a header-only extra contig is a warning; records on it are the error
+    with pytest.raises(HappyError, match=r"query.*records use contig\(s\) \b1\b.*not in the FASTA.*chr"):
+        run(tmp_path, {"chr1": 100}, {"chr1": 100, "1": 100}, query_records=[("1", 5)])
 
 
-def test_b_truth_header_names_not_in_fasta(tmp_path):
-    with pytest.raises(HappyError, match=r"truth.*\b1\b.*not in the FASTA.*chr"):
+def test_b_truth_records_on_contig_not_in_fasta(tmp_path):
+    with pytest.raises(HappyError, match=r"truth.*records use contig\(s\) \b1\b.*not in the FASTA.*chr"):
         run(tmp_path, {"1": 100}, {"chr1": 100}, records=[("1", 10)])
 
 
@@ -71,9 +80,10 @@ def test_d_query_length_mismatch(tmp_path):
         run(tmp_path, {"chr1": 100}, {"chr1": 99})
 
 
-def test_e_truth_and_query_share_no_contig(tmp_path):
-    with pytest.raises(HappyError, match="share no contig"):
-        run(tmp_path, {"chr1": 100}, {"chr2": 100})
+def test_e_no_query_record_on_an_evaluation_region_contig(tmp_path):
+    # replaces the nearly vacuous header share check (ticket 10)
+    with pytest.raises(HappyError, match="no query record on an evaluation region contig"):
+        run(tmp_path, {"chr1": 100, "chr2": 100}, {"chr1": 100, "chr2": 100}, query_records=[("chr2", 5)])
 
 
 def test_f_bed_and_truth_share_no_contig_names(tmp_path):
@@ -150,9 +160,11 @@ def test_no_contig_lines_in_header_is_an_error(tmp_path, role):
         run(tmp_path, th, qh)
 
 
-def test_not_in_fasta_message_mentions_decoy_alt_hla(tmp_path):
-    with pytest.raises(HappyError, match=r"decoy, alt or HLA contigs"):
-        run(tmp_path, {"chr1": 100}, {"chr1": 100, "chrUn_decoy": 50})
+def test_header_only_extra_contigs_in_the_query_header_only_warn(tmp_path, caplog):
+    # decoy, alt and HLA contigs absent from this FASTA (ticket 10): a warning, not an error
+    with caplog.at_level(logging.WARNING, logger="truth_compare"):
+        check(tmp_path, {"chr1": 100}, {"chr1": 100, "chrUn_decoy": 50})
+    assert "chrUn_decoy" in caplog.text and "decoy, alt or HLA" in caplog.text
 
 
 def test_malformed_fai_names_file_and_line(tmp_path):
@@ -192,4 +204,38 @@ def test_contig_error_is_raised_before_any_docker_call(tmp_path, monkeypatch):
 
     monkeypatch.setattr("truth_compare.happy._docker", boom)
     with pytest.raises(HappyError, match="not in the FASTA"):
-        run(tmp_path, {"chr1": 100}, {"1": 100})
+        run(tmp_path, {"chr1": 100}, {"chr1": 100, "1": 100}, query_records=[("1", 5)])
+
+
+def test_r2_query_record_on_a_contig_missing_from_its_own_header(tmp_path):
+    # the motivating case of ticket 10: records on `1` while the header declares only chr1
+    with pytest.raises(HappyError, match=r"query.*records use contig\(s\) \b1\b.*not in the FASTA"):
+        run(tmp_path, {"chr1": 100}, {"chr1": 100}, query_records=[("1", 5)])
+
+
+def test_r2_truth_record_on_a_contig_missing_from_its_own_header(tmp_path):
+    with pytest.raises(HappyError, match=r"truth.*records use contig\(s\) \b1\b.*not in the FASTA"):
+        run(tmp_path, {"chr1": 100}, {"chr1": 100}, records=[("1", 10)])
+
+
+def test_truth_header_only_extra_contigs_also_only_warn(tmp_path, caplog):
+    with caplog.at_level(logging.WARNING, logger="truth_compare"):
+        check(tmp_path, {"chr1": 100, "chrUn_decoy": 50}, {"chr1": 100})
+    assert "truth VCF header names 1 contig(s)" in caplog.text and "chrUn_decoy" in caplog.text
+
+
+def test_missing_contig_message_gives_the_bcftools_fix(tmp_path):
+    with pytest.raises(HappyError, match=r"bcftools view -t"):
+        run(tmp_path, {"chr1": 100}, {"chr1": 100, "chrUn_decoy": 50}, query_records=[("chrUn_decoy", 5)])
+
+
+def test_check_query_region_returns_counts_on_and_off_the_region_contigs():
+    from truth_compare.contigs import check_query_region
+    from truth_compare.region import Interval
+
+    region = [Interval("chr1", 0, 50)]
+    assert check_query_region({"chr1": 7, "chr2": 3, "chr3": 1}, region) == {
+        "on_region_contigs": {"chr1": 7},
+        "off_region_contigs": {"chr2": 3, "chr3": 1},
+    }
+    assert check_query_region({}, region) == {"on_region_contigs": {}, "off_region_contigs": {}}
