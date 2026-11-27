@@ -3,7 +3,6 @@
 Inline VCFs are tiny and hand-written (any data policy).
 """
 
-import logging
 import math
 from pathlib import Path
 
@@ -16,19 +15,26 @@ from truth_compare.region import Interval
 NAN = math.nan
 
 
-def vcf(path: Path, records: list[tuple[int, str, str, str]]) -> Path:
-    """records: (POS, REF, ALT, FILTER) on chr1."""
-    lines = ["##fileformat=VCFv4.2", "##contig=<ID=chr1,length=1000>", '##FILTER=<ID=LowQual,Description="x">']
+def vcf(path: Path, records: list[tuple], contigs=("chr1",)) -> Path:
+    """records: (POS, REF, ALT, FILTER) or (POS, REF, ALT, FILTER, GT) on chr1 (GT defaults to 0/1)."""
+    lines = ["##fileformat=VCFv4.2", '##FILTER=<ID=LowQual,Description="x">']
+    lines += [f"##contig=<ID={c},length=1000>" for c in contigs]
     lines += ['##FORMAT=<ID=GT,Number=1,Type=String,Description="g">']
     lines += ["#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tS"]
-    lines += [f"chr1\t{p}\t.\t{r}\t{a}\t50\t{f}\t.\tGT\t0/1" for p, r, a, f in records]
+    for rec in records:
+        p, r, a, f, *gt = rec
+        lines.append(f"chr1\t{p}\t.\t{r}\t{a}\t50\t{f}\t.\tGT\t{gt[0] if gt else '0/1'}")
     path.write_text("\n".join(lines) + "\n")
     return path
 
 
+REGION50 = [Interval("chr1", 0, 50)]
+
+
 def test_count_truth_records_by_type(tmp_path):
-    # Hand-worked, region chr1 [0, 50): POS 10 SNV and POS 50 SNV (0-based start 49, inside) -> snp 2;
-    # POS 20 AT>A and POS 30 A>AT -> indel 2; POS 40 A>C,G (multi-allelic) and POS 45 AT>CG (MNP) -> other 2.
+    # Hand-worked (exact rule signed off 2026-11-27), region chr1 [0, 50), all GT 0/1:
+    # POS 10 A>C, POS 40 A>C,G (called allele C only) and POS 45 AT>CG (MNP, same length as REF), POS 50 A>C
+    # (0-based start 49, inside) -> snp 4; POS 20 AT>A and POS 30 A>AT -> indel 2.
     # Not counted: POS 51 (start 50, outside), POS 60, POS 15 (LowQual).
     t = vcf(
         tmp_path / "t.vcf",
@@ -44,7 +50,57 @@ def test_count_truth_records_by_type(tmp_path):
             (60, "A", "C", "PASS"),
         ],
     )
-    assert count_truth_records(t, [Interval("chr1", 0, 50)]) == TruthCounts(snp=2, indel=2, other=2)
+    assert count_truth_records(t, REGION50) == TruthCounts(snp=4, indel=2)
+
+
+def test_count_types_a_multi_allelic_record_by_its_called_alleles(tmp_path):
+    # Hand-worked: ALT C,AT at POS 10 GT 1/2 (both called, one changes length) -> indel; at POS 20 GT 0/1 (only C called)
+    # -> snp; at POS 30 GT 0/2 (only AT called) -> indel. Each record counts once.
+    t = vcf(
+        tmp_path / "t.vcf",
+        [(10, "A", "C,AT", "PASS", "1/2"), (20, "A", "C,AT", "PASS", "0/1"), (30, "A", "C,AT", "PASS", "0/2")],
+    )
+    assert count_truth_records(t, REGION50) == TruthCounts(snp=1, indel=2)
+
+
+def test_count_needs_a_called_non_reference_allele(tmp_path):
+    # Hand-worked: 0/0 and ./. are not counted; 1/1 and haploid 1 are; ALT equal to REF is not a non-reference allele.
+    t = vcf(
+        tmp_path / "t.vcf",
+        [
+            (10, "A", "C", "PASS", "0/0"),
+            (20, "A", "C", "PASS", "./."),
+            (30, "A", "C", "PASS", "1/1"),
+            (40, "A", "C", "PASS", "1"),
+            (45, "A", "A", "PASS", "0/1"),
+        ],
+    )
+    assert count_truth_records(t, REGION50) == TruthCounts(snp=2, indel=0, uncalled=3)  # 0/0, ./. and ALT equal to REF
+
+
+def test_count_uses_ref_span_overlap_not_the_start(tmp_path):
+    # Hand-worked, region chr1 [10, 20): deletion POS 8 REF 4 bases (0-based 7 to 11) overlaps -> yes, anchor outside;
+    # deletion POS 19 REF 4 bases (18 to 22) crosses the end -> yes; deletion POS 3 REF 4 bases (2 to 6) -> no;
+    # SNV POS 21 (20 to 21) -> no. So indel 2, snp 0.
+    t = vcf(
+        tmp_path / "t.vcf",
+        [(3, "ACGT", "A", "PASS"), (8, "ACGT", "A", "PASS"), (19, "ACGT", "A", "PASS"), (21, "A", "C", "PASS")],
+    )
+    assert count_truth_records(t, [Interval("chr1", 10, 20)]) == TruthCounts(snp=0, indel=2)
+
+
+def test_count_merges_overlapping_region_intervals(tmp_path):
+    # Hand-worked: region [10, 100) and [20, 30) overlap; an SNV at POS 51 (start 50) is inside and must be counted once.
+    t = vcf(tmp_path / "t.vcf", [(51, "A", "C", "PASS")])
+    region = [Interval("chr1", 10, 100), Interval("chr1", 20, 30)]
+    assert count_truth_records(t, region) == TruthCounts(snp=1, indel=0)
+
+
+def test_count_record_spanning_two_intervals_counts_once(tmp_path):
+    # Hand-worked: a 20-base deletion at POS 15 (0-based 14 to 34) overlaps both [10, 20) and [30, 40): one record.
+    t = vcf(tmp_path / "t.vcf", [(15, "A" * 20, "A", "PASS")])
+    region = [Interval("chr1", 10, 20), Interval("chr1", 30, 40)]
+    assert count_truth_records(t, region) == TruthCounts(snp=0, indel=1)
 
 
 def test_count_interval_lookup_boundaries(tmp_path):
@@ -59,18 +115,7 @@ def test_count_interval_lookup_boundaries(tmp_path):
                   [("chr1", 5), ("chr1", 11), ("chr1", 25), ("chr1", 40), ("chr1", 41), ("chr2", 10)])
     )  # fmt: skip
     region = [Interval("chr1", 30, 40), Interval("chr1", 10, 20)]  # unsorted on purpose
-    assert count_truth_records(t, region) == TruthCounts(snp=2, indel=0, other=0)
-
-
-def test_count_star_alt_is_other(tmp_path):
-    t = vcf(tmp_path / "t.vcf", [(10, "A", "*", "PASS")])
-    assert count_truth_records(t, [Interval("chr1", 0, 50)]) == TruthCounts(snp=0, indel=0, other=1)
-
-
-def test_count_ref_equal_alt_is_not_a_snv(tmp_path):
-    # a degenerate record (ALT equal to REF) is not a variant: counted as other, never as a SNV
-    t = vcf(tmp_path / "t.vcf", [(10, "A", "A", "PASS")])
-    assert count_truth_records(t, [Interval("chr1", 0, 50)]) == TruthCounts(snp=0, indel=0, other=1)
+    assert count_truth_records(t, region) == TruthCounts(snp=2, indel=0)
 
 
 def row(tp: int, fn: int) -> Row:
@@ -81,41 +126,22 @@ def summary(snp: tuple[int, int], indel: tuple[int, int]) -> dict[str, Row]:
     return {"SNP": row(*snp), "INDEL": row(*indel)}
 
 
-def test_rule1_exact_when_all_records_simple():
-    result = check_rule1(summary((1, 2), (2, 1)), TruthCounts(snp=3, indel=3, other=0))
-    assert result["mode"] == "exact" and result["SNP"] == {"observed": 3, "simple": 3}
-
-
-def test_rule1_result_reports_bounds_mode():
-    result = check_rule1(summary((3, 2), (2, 3)), TruthCounts(snp=3, indel=3, other=2))
-    assert result["mode"] == "bounds" and result["other"] == 2 and result["above_upper"] == []
-    result = check_rule1(summary((4, 2), (2, 1)), TruthCounts(snp=3, indel=3, other=2))
-    assert result["above_upper"] == ["SNP"]
+def test_rule1_exact_and_result_for_provenance():
+    result = check_rule1(summary((1, 2), (2, 1)), TruthCounts(snp=3, indel=3, uncalled=2))
+    assert result["SNP"] == {"observed": 3, "expected": 3} and result["INDEL"] == {"observed": 3, "expected": 3}
+    assert result["uncalled_in_region"] == 2
+    assert result["definition"].startswith("ref-span overlap") and "ticket 09" in result["definition"]
 
 
 @pytest.mark.parametrize("snp", [(1, 3), (1, 1)])  # tampered by +1 and -1
 def test_rule1_tampered_count_raises(snp):
     with pytest.raises(HappyError, match="SNP"):
-        check_rule1(summary(snp, (2, 1)), TruthCounts(snp=3, indel=3, other=0))
+        check_rule1(summary(snp, (2, 1)), TruthCounts(snp=3, indel=3))
 
 
 def test_rule1_zero_filled_type_row_raises():
     with pytest.raises(HappyError, match="INDEL"):
-        check_rule1(summary((1, 2), (0, 0)), TruthCounts(snp=3, indel=3, other=0))
-
-
-def test_rule1_bounds_when_non_simple_records_present():
-    counts = TruthCounts(snp=3, indel=3, other=2)
-    check_rule1(summary((1, 2), (2, 1)), counts)  # lower bound met exactly
-    check_rule1(summary((3, 2), (2, 3)), counts)  # at upper bound 3 + 2
-    with pytest.raises(HappyError, match="SNP"):
-        check_rule1(summary((1, 1), (2, 1)), counts)  # below the lower bound: dropped records
-
-
-def test_rule1_above_upper_bound_only_warns(caplog):
-    with caplog.at_level(logging.WARNING, logger="truth_compare"):
-        check_rule1(summary((4, 2), (2, 1)), TruthCounts(snp=3, indel=3, other=2))  # 6 > 3 + 2
-    assert "SNP" in caplog.text and "above" in caplog.text
+        check_rule1(summary((1, 2), (0, 0)), TruthCounts(snp=3, indel=3))
 
 
 def tsv(path: Path, text: str) -> Path:

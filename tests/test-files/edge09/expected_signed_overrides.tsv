@@ -1,0 +1,9 @@
+case	type	TRUTH.TOTAL	TRUTH.TP	TRUTH.FN	QUERY.TOTAL	QUERY.FP	QUERY.UNK	FP.gt
+c01b_hetalt_snv_query_het	SNP	3	2	1	3	1	0	0
+c01b_hetalt_snv_query_het	INDEL	0	0	0	0	0	0	0
+c02_hetalt_mixed	SNP	2	2	0	3	0	0	0
+c02_hetalt_mixed	INDEL	1	1	0	1	0	0	0
+c12a_hetalt_two_deletions	SNP	2	2	0	2	0	0	0
+c12a_hetalt_two_deletions	INDEL	1	1	0	2	0	0	0
+c12b_hetalt_del_and_ins	SNP	2	2	0	2	0	0	0
+c12b_hetalt_del_and_ins	INDEL	1	1	0	2	0	0	0

@@ -44,7 +44,8 @@ def test_success_with_fake_docker(tmp_path, monkeypatch):
     run(tmp_path)
     p = prov(tmp_path)
     assert p["status"] == "ok"
-    assert p["checks"]["rule1"]["mode"] == "exact"
+    assert p["checks"]["rule1"]["SNP"] == {"observed": 3, "expected": 3}
+    assert p["checks"]["rule1"]["uncalled_in_region"] == 0
     assert p["checks"]["rule2"] == "passed" and "rates_vs_happy" in p["checks"]
     assert p["region"]["contigs"] == ["chr20"]
     assert p["docker"] == {"platform": "linux/amd64", "image_id": "sha256:cafe"}

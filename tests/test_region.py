@@ -97,9 +97,11 @@ def test_filter_dot_truth_record_extends_window(tmp_path):
     assert derive_region(truth, bed(tmp_path / "b.bed", "chr1\t0\t100\n")) == iv(("chr1", 9, 20))
 
 
-def test_unsorted_truth(tmp_path):
+def test_unsorted_truth_is_rejected(tmp_path):
+    # changed by the human decision (2026-11-27): coordinate-sorted input is required
     truth = vcf(tmp_path / "t.vcf", [("chr1", 50, "A", "PASS"), ("chr1", 10, "A", "PASS")])
-    assert derive_region(truth, bed(tmp_path / "b.bed", "chr1\t0\t100\n")) == iv(("chr1", 9, 50))
+    with pytest.raises(HappyError, match="unsorted"):
+        derive_region(truth, bed(tmp_path / "b.bed", "chr1\t0\t100\n"))
 
 
 def test_malformed_bed_line_names_file_and_line(tmp_path):
