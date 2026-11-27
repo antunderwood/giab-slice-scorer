@@ -89,7 +89,7 @@ Restricted (`.bio-skills.yaml`). Fixtures are hand-written or synthetic. Real da
 ## Limitations
 
 - The build is verified by contig names and lengths, by the contigs the records use, and by a REF spot check of the first 1,000 PASS records per evaluated contig of each file (not the whole sequence; it cannot detect liftover artefacts). The query pass (sample count, sort order, duplicates, record contigs) costs about 1.5 s per million records on a synthetic VCF; not measured on a real caller VCF. Query records on contigs outside the evaluation region are reported but not assessed.
-- The matching engine is hap.py xcmp (ADR 0002); ratification of xcmp against vcfeval is pending, so metrics are xcmp-based.
+- The matching engine is hap.py xcmp (ADR 0002); xcmp was ratified for the first real result (ADR 0002); vcfeval has not been compared, so metrics are xcmp-based.
 - Rule 1 is exact (REF-span overlap, at least one called non-reference allele, one count per record; see `docs/spec.md`) and rests on hap.py 0.3.15 xcmp observations; vcfeval has not been checked. Truth `*` and symbolic alleles, half-calls, duplicates and unsorted input, a truth or query without exactly one sample, and duplicate query records are rejected before hap.py runs. Typing a multi-allelic record with only some ALTs called is assumed, not observed.
 - Open tickets: 06 (GIAB source and release of the `dl/` files; the confident-region BED is confirmed). The real run on HG002 chr20 (07) has not been done.
 - Structural variants, vcfeval, downloading references, per-variant output, stratified metrics and plots are out of scope.

@@ -1,8 +1,8 @@
 # 0002. Drive hap.py in Docker for small-variant comparison
 
-- Status: proposed (needs human ratification of the xcmp engine before ticket 07; see Amendment)
+- Status: accepted for xcmp (ratified by the human 2026-11-27 for the first real result; a vcfeval comparison remains a listed follow-up; see Amendment)
 - Date: 2026-11-26
-- Deciders: none (solo repo)
+- Deciders: Anthony Underwood
 - Kind: scientific
 
 ## Context
@@ -41,3 +41,7 @@ From 24 synthetic cases (proposal: docs/scoping/2026-11-27-ticket-09-proposal.md
 - Round 3 (ticket 09 review): a 1/2 hetalt record with two deletions, or a deletion and an insertion, counts once as INDEL on the truth side, while the query record is decomposed into two primitives (INDEL query_tp 2, truth_tp 1; signed off 2026-11-27). So every multi-allelic query record is decomposed, not only the mixed ones. An unphased 1/1 indel counts once on both sides.
 
 - Records on a contig missing from the FASTA (ticket 10, 2026-11-27): hap.py exits 0 and silently drops them, without counting them as QUERY.UNK (hand prediction: non-zero exit or UNK; both wrong). The tool therefore rejects such records itself before hap.py runs.
+
+## Ratification 2026-11-27
+
+The human ratified hap.py's xcmp engine for the first real result (DeepVariant 1.0.0 HG002 against the chr20 slice, `docs/results/2026-11-27-hg002-chr20-deepvariant-1.0.0.md`). Results are xcmp-based. Moving to vcfeval, or comparing the two, needs an image or build with rtg-tools and a rerun of the ticket 09 fixtures and the real run; kept as a follow-up, not a blocker.

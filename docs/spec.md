@@ -26,7 +26,7 @@ A Python CLI and small library. Given truth VCF, query VCF, benchmark BED and re
 - **Independent check:** a hand-built tiny truth, query and synthetic FASTA (about 10 variants: SNV, indel, an unnormalised indel, a genotype mismatch, a query-only FP, a truth-only FN, a variant outside the BED). Expected TP, FP and FN counts are worked out by hand and stored as an expected fixture before the code is written. The synthetic FASTA is not GRCh38 and is labelled as such.
 - **Plausibility check (not an exact match):** on the real run, SNV recall and precision above 0.99 and INDEL above 0.95 for a modern caller. These bounds are an unverified expectation. A miss means investigate, not auto-fail.
 - **hap.py summary** (verified on the pinned image, ticket 01): rows `Type` in {SNP, INDEL} with `Filter == PASS`; counts `TRUTH.TOTAL` (must equal TP + FN), `TRUTH.TP`, `TRUTH.FN`, `QUERY.TOTAL`, `QUERY.FP`, `QUERY.UNK`, `FP.gt`. There is no `QUERY.TP` column: query_tp = QUERY.TOTAL - QUERY.FP - QUERY.UNK (checked against `happy.extended.csv`). Recall, precision and F1 are recomputed from the integer counts (F1 = harmonic mean of precision and recall) and cross-checked against hap.py's 6-decimal METRIC.* values within 1e-6 (for undefined rates hap.py must report NaN or 0.0; an empty value is also accepted where ours is exactly 0.0). Rule 2's 1e-9 check re-reads `summary.tsv` and recomputes with the same definitions: it guards the writer and the serialisation (a self-consistency check, not an independent one). The independent evidence for the rates is the 1e-6 cross-check against hap.py's METRIC.* values at parse time (recorded in provenance as `rates_vs_happy`) and the hand-worked expected values in the tests.
-- **Assumptions:** ADR 0002 (hap.py in Docker, matching engine xcmp, pending human ratification), ADR 0003 (evaluation region). Metrics are xcmp-based.
+- **Assumptions:** ADR 0002 (hap.py in Docker, matching engine xcmp, ratified 2026-11-27), ADR 0003 (evaluation region). Metrics are xcmp-based.
 
 ## 4. Engineering requirements
 
@@ -53,7 +53,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 | ~~Is the `noinconsistent` BED the intended confident region~~ | user | resolved 2026-11-27: confirmed (ticket 06) |
 | Origin of `truth_chr20_slice.vcf` and GIAB source and release of `dl/` | user | unknown; full-VCF record count in ticket 07 |
 | ~~Pinned hap.py image and digest~~ | agent | resolved in ticket 01 (ADR 0002) |
-| Ratify xcmp or move to vcfeval | user | needs-human, before ticket 07 |
+| ~~Ratify xcmp or move to vcfeval~~ | user | xcmp ratified 2026-11-27; vcfeval comparison is a follow-up |
 
 ## 8. Data policy note
 
@@ -67,7 +67,7 @@ Structural variants and Truvari, rtg vcfeval as a second engine, downloading ref
 - [x] 04 invariants-and-provenance (pending merge)
 - [x] 05 edge-inputs (core, pending merge)
 - [~] 06 confident-region-and-provenance (BED confirmed; GIAB source and release still unknown)
-- [ ] 07 real-run-hg002-chr20 (needs-human)
+- [~] 07 real-run-hg002-chr20 (run done with xcmp; engine ratification, vcfeval rerun and slice record count open) (needs-human)
 - [x] 08 packaging-and-checks (pending merge)
 - [x] 10 record-level-checks (pending merge; real-data query timing deferred to ticket 07)
 - [x] 09 observed-edge-cases (pending merge)
