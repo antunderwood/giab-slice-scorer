@@ -17,7 +17,7 @@ reference:
     kind: genome
     organism: Homo sapiens
     assembly: GRCh38                # VCF contig headers: human_GRCh38_no_alt_analysis_set.fasta
-    source: other                   # TODO: confirm source and release
+    source: other                   # TODO: GIAB source and release of dl/ unknown (ticket 06); confident BED confirmed: the noinconsistent file
     release: unknown
     contig_style: chr
     # annotation: none recorded

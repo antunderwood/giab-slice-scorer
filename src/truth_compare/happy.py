@@ -8,10 +8,11 @@ import os
 import subprocess
 from pathlib import Path
 
-from truth_compare.contigs import check_contigs
+from truth_compare.contigs import check_contigs, check_query_region, check_record_contigs
 from truth_compare.errors import HappyError
 from truth_compare.invariants import check_rule1, check_summary_tsv, count_truth_records
 from truth_compare.provenance import build_provenance, source_root, write_provenance
+from truth_compare.refcheck import ref_spot_check
 from truth_compare.region import derive_region, truth_windows, write_bed
 from truth_compare.summary import TYPES, Row, Summary, format_summary, rates
 from truth_compare.vcfchecks import check_query_vcf
@@ -123,10 +124,17 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
             raise HappyError(f"input file not found: {p}")
     if not fai.is_file():
         raise HappyError(f"{fai} missing; run: samtools faidx {reference}")
-    check_contigs(truth, query, bed, fai)
-    check_query_vcf(query)
+    ref = check_contigs(truth, query, bed, fai)
+    query_counts = check_query_vcf(query)
+    check_record_contigs("query", set(query_counts), ref)
     windows = truth_windows(truth)
+    check_record_contigs("truth", set(windows), ref)
     region = derive_region(truth, bed, windows)
+    query_records = check_query_region(query_counts, region)
+    ref_check = {
+        "truth": ref_spot_check(truth, "truth", reference, region),
+        "query": ref_spot_check(query, "query", reference, region),
+    }
     inspect = _docker(["image", "inspect", IMAGE, "--format", "{{json .RepoDigests}}|{{.Id}}"])
     if inspect.returncode != 0:
         raise HappyError(
@@ -156,7 +164,7 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
     hap_args = ["hap.py", paths["truth"], paths["query"], "-r", paths["ref"], "-f", paths["bed"]]
     hap_args += ["-o", "/out/happy", "--pass-only", "--no-fixchr", "--engine", ENGINE]
 
-    checks: dict[str, object] = {}
+    checks: dict[str, object] = {"ref_check": ref_check, "query_records": query_records}
     status, rule = "failed", "hap_py"
     try:
         try:

@@ -7,7 +7,7 @@ Compare a small-variant call set (query VCF) to the HG002 GRCh38 v4.2.1 truth se
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
 - Docker, running. hap.py runs from a pinned image (`truth_compare.happy.IMAGE`, hap.py 0.3.15, referenced by digest). On Apple silicon it runs as amd64 under emulation. Pull it once with `docker pull --platform linux/amd64 <IMAGE>`; the error message printed when it is missing gives the exact command.
 - A GRCh38 reference FASTA with its `.fai` (the no_alt analysis set, `chr` contig names).
-- Truth VCF (plain or bgzip), query VCF and a confident-region BED. VCF headers must carry `##contig` lines (an error otherwise); lengths are strongly recommended, since a contig without one skips the length check with a warning and the build is then not verified.
+- Truth VCF (plain or bgzip), query VCF and a confident-region BED. VCF headers must carry `##contig` lines (an error otherwise); lengths are strongly recommended, since a contig without one skips the length check with a warning (the REF spot check still runs).
 
 ## Install
 
@@ -88,8 +88,8 @@ Restricted (`.bio-skills.yaml`). Fixtures are hand-written or synthetic. Real da
 
 ## Limitations
 
-- Contig checks read VCF headers only. Records using a contig missing from their own header, query records on contigs outside the evaluation region (they become unknown silently) and the sequence-level build (REF alleles) are not verified.
+- The build is verified by contig names and lengths, by the contigs the records use, and by a REF spot check of the first 1,000 PASS records per evaluated contig of each file (not the whole sequence; it cannot detect liftover artefacts). The query pass (sample count, sort order, duplicates, record contigs) costs about 1.5 s per million records on a synthetic VCF; not measured on a real caller VCF. Query records on contigs outside the evaluation region are reported but not assessed.
 - The matching engine is hap.py xcmp (ADR 0002); ratification of xcmp against vcfeval is pending, so metrics are xcmp-based.
 - Rule 1 is exact (REF-span overlap, at least one called non-reference allele, one count per record; see `docs/spec.md`) and rests on hap.py 0.3.15 xcmp observations; vcfeval has not been checked. Truth `*` and symbolic alleles, half-calls, duplicates and unsorted input, a truth or query without exactly one sample, and duplicate query records are rejected before hap.py runs. Typing a multi-allelic record with only some ALTs called is assumed, not observed.
-- Open tickets: 06 (confident region and provenance), 10 (record-level checks). The real run on HG002 chr20 (07) has not been done.
+- Open tickets: 06 (GIAB source and release of the `dl/` files; the confident-region BED is confirmed). The real run on HG002 chr20 (07) has not been done.
 - Structural variants, vcfeval, downloading references, per-variant output, stratified metrics and plots are out of scope.
