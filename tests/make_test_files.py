@@ -93,5 +93,5 @@ write("snv_query.vcf", "QUERY", [(snv(20), "0/1", "PASS"), (snv(40), "0/1", "PAS
 write("allfp_query.vcf", "QUERY", [(snv(40), "0/1", "PASS")])  # with snv_truth: every call wrong
 write("indel_fp_query.vcf", "QUERY", [(dele(40, 1), "0/1", "PASS")])  # with snv_truth: an indel FP, no indel truth
 (OUT / "expected_counts.tsv").write_text(
-    "type\ttruth_tp\ttruth_fn\tquery_tp\tquery_fp\nSNP\t1\t2\t1\t3\nINDEL\t2\t1\t2\t1\n"
+    "type\ttruth_tp\ttruth_fn\tquery_tp\tquery_fp\tquery_unk\tfp_gt\nSNP\t1\t2\t1\t3\t2\t1\nINDEL\t2\t1\t2\t1\t0\t0\n"
 )

@@ -11,11 +11,11 @@ from truth_compare.region import derive_region
 
 FILES = Path(__file__).parent / "test-files"
 NAN = math.nan
-HEAD = "Type,Filter,TRUTH.TOTAL,TRUTH.TP,TRUTH.FN,QUERY.TOTAL,QUERY.FP,QUERY.UNK,METRIC.Recall,METRIC.Precision,METRIC.F1_Score"
+HEAD = "Type,Filter,TRUTH.TOTAL,TRUTH.TP,TRUTH.FN,QUERY.TOTAL,QUERY.FP,QUERY.UNK,METRIC.Recall,METRIC.Precision,METRIC.F1_Score,FP.gt"
 
 
 def write_csv(path: Path, rows: list[str]) -> Path:
-    path.write_text("\n".join([HEAD, *rows]) + "\n")
+    path.write_text("\n".join([HEAD, *[r + ",0" for r in rows]]) + "\n")
     return path
 
 
@@ -94,7 +94,7 @@ def test_parse_truncated_row_raises_happy_error(tmp_path):
 def test_format_summary_writes_na(tmp_path):
     s = parse_summary(write_csv(tmp_path / "s.csv", ["SNP,PASS,2,1,1,2,1,0,0.5,0.5,0.5"]))
     line = format_summary(s).splitlines()[2].split("\t")
-    assert line == ["INDEL", "0", "0", "0", "0", "NA", "NA", "NA"]
+    assert line == ["INDEL", "0", "0", "0", "0", "0", "0", "NA", "NA", "NA"]
 
 
 def test_parse_defined_rate_that_disagrees_with_hap_py_still_raises(tmp_path):
@@ -166,7 +166,7 @@ def test_empty_query(tmp_path, caplog):
     for t in ("SNP", "INDEL"):
         check_row(s[t], (0, 3, 0, 0), (0.0, NAN, 0.0))
     lines = (tmp_path / "summary.tsv").read_text().splitlines()
-    assert lines[1:] == ["SNP\t0\t3\t0\t0\t0.0\tNA\t0.0", "INDEL\t0\t3\t0\t0\t0.0\tNA\t0.0"]
+    assert lines[1:] == ["SNP\t0\t3\t0\t0\t0\t0\t0.0\tNA\t0.0", "INDEL\t0\t3\t0\t0\t0\t0\t0.0\tNA\t0.0"]
     assert "no assessed query calls" in caplog.text
 
 
@@ -191,3 +191,28 @@ def test_indel_fp_without_indel_truth(tmp_path):
     )
     check_row(s["INDEL"], (0, 0, 0, 1), (NAN, 0.0, 0.0))
     check_row(s["SNP"], (0, 2, 0, 0), (0.0, NAN, 0.0))
+
+
+def test_parse_reads_query_unk_and_fp_gt(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text(
+        HEAD + "\nSNP,PASS,3,1,2,6,3,2,0.333333,0.25,0.285714,2\nINDEL,PASS,3,2,1,3,1,0,0.666667,0.666667,0.666667,0\n"
+    )
+    s = parse_summary(p)
+    assert (s["SNP"].query_unk, s["SNP"].fp_gt) == (2, 2)
+    assert (s["INDEL"].query_unk, s["INDEL"].fp_gt) == (0, 0)
+
+
+def test_parse_truth_total_must_equal_tp_plus_fn(tmp_path):
+    rows = ["SNP,PASS,4,1,2,6,3,2,0.333333,0.25,0.285714", "INDEL,PASS,3,2,1,3,1,0,0.666667,0.666667,0.666667"]
+    with pytest.raises(HappyError, match=r"SNP.*TRUTH\.TOTAL"):
+        parse_summary(write_csv(tmp_path / "s.csv", rows))
+
+
+def test_parse_warns_when_f1_is_zero_but_a_rate_is_positive(tmp_path, caplog):
+    # truth TP 2 FN 1 -> recall 2/3, but no assessed query calls -> precision NA, F1 0: inconsistent typing
+    rows = ["SNP,PASS,3,2,1,0,0,0,0.666667,,", "INDEL,PASS,3,2,1,3,1,0,0.666667,0.666667,0.666667"]
+    with caplog.at_level("WARNING", logger="truth_compare"):
+        s = parse_summary(write_csv(tmp_path / "s.csv", rows))
+    assert s["SNP"].f1 == 0.0
+    assert "SNP" in caplog.text and "F1" in caplog.text
