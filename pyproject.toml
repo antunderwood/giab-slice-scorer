@@ -18,6 +18,8 @@ build-backend = "uv_build"
 dev = ["pytest", "ruff", "pyright"]
 
 [tool.pytest.ini_options]
+# Markers: docker = runs hap.py in Docker (slow); skipped by default.
+# Fast check: `uv run pytest -q`. With Docker: `uv run pytest -m docker`.
 addopts = "-m 'not docker'"
 markers = ["docker: runs hap.py in Docker (slow, amd64 emulation on arm64)"]
 
