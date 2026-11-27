@@ -143,7 +143,7 @@ def test_provenance_end_to_end(tmp_path):
     compare(FILES / "truth.vcf", FILES / "query.vcf", FILES / "confident.bed", FILES / "ref.fa", tmp_path)
     prov = json.loads((tmp_path / "provenance.json").read_text())
     assert prov["status"] == "ok"
-    assert prov["checks"]["rule1"]["mode"] == "exact" and prov["checks"]["rule2"] == "passed"
+    assert prov["checks"]["rule1"]["SNP"]["observed"] == 3 and prov["checks"]["rule2"] == "passed"
     assert any("sha256:d63b963a" in d for d in prov["image"]["repo_digests"])
     assert prov["docker"]["platform"] == "linux/amd64" and prov["docker"]["image_id"].startswith("sha256:")
     assert prov["inputs"]["truth"]["sample"] == "TRUTH" and prov["inputs"]["query"]["sample"] == "QUERY"

@@ -90,6 +90,6 @@ Restricted (`.bio-skills.yaml`). Fixtures are hand-written or synthetic. Real da
 
 - Contig checks read VCF headers only. Records using a contig missing from their own header, query records on contigs outside the evaluation region (they become unknown silently) and the sequence-level build (REF alleles) are not verified.
 - The matching engine is hap.py xcmp (ADR 0002); ratification of xcmp against vcfeval is pending, so metrics are xcmp-based.
-- Rule 1 is exact only when every truth record in the region is a simple SNV or indel; otherwise it is checked as bounds. hap.py's handling of records straddling a region edge and of non-simple records is unverified.
-- Open tickets: 06 (confident region and provenance), 09 (observed edge cases), 10 (record-level checks). The real run on HG002 chr20 (07) has not been done.
+- Rule 1 is exact (REF-span overlap, at least one called non-reference allele, one count per record; see `docs/spec.md`) and rests on hap.py 0.3.15 xcmp observations; vcfeval has not been checked. Truth `*` and symbolic alleles, half-calls, duplicates and unsorted input, a truth or query without exactly one sample, and duplicate query records are rejected before hap.py runs. Typing a multi-allelic record with only some ALTs called is assumed, not observed.
+- Open tickets: 06 (confident region and provenance), 10 (record-level checks). The real run on HG002 chr20 (07) has not been done.
 - Structural variants, vcfeval, downloading references, per-variant output, stratified metrics and plots are out of scope.

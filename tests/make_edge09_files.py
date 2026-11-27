@@ -145,6 +145,15 @@ case(
 case("c11e_ins_before_start", [snv(20), ins(30, "G"), snv(100)], [snv(20), ins(30, "G"), snv(100)], bed=EDGE_BED)
 case("c11f_ins_at_end", [snv(100), ins(250, "C"), snv(280)], [snv(100), ins(250, "C"), snv(280)], bed=EDGE_BED)
 
+
+# Round 3 (2026-11-27, ticket 09 review follow-up): the commonest real multi-allelic class (1/2 with two indel
+# alleles, 21 of the 23 multi-allelic region records of the real slice), an unphased 1/1 indel, and a deletion with
+# only its anchor base inside the region end. Hand values below were written before any hap.py run on these cases.
+case("c12a_hetalt_two_deletions", F + [rec(59, "TAC", "T,TA", "1/2")], F + [rec(59, "TAC", "T,TA", "1/2")])
+case("c12b_hetalt_del_and_ins", F + [rec(58, "AT", "A,ATC", "1/2")], F + [rec(58, "AT", "A,ATC", "1/2")])
+case("c12c_unphased_homalt_indel", F + [dele(60, 1, "1/1")], F + [dele(60, 1, "1/1")])
+case("c12d_anchor_only_at_end", [snv(20), dele(250, 3)], [snv(20), dele(250, 3)])  # BED 0-250; REF span 249-253
+
 # Hand-worked expectations (written before any hap.py run on these files; reasoning in the proposal document).
 # Per case: {type: (TRUTH.TOTAL, TRUTH.TP, TRUTH.FN, QUERY.TOTAL, QUERY.FP, QUERY.UNK, FP.gt)}, then the hand
 # rule 1 inputs (snp, indel, other from count_truth_records) and the rule 1 outcome given the hand hap.py counts.
@@ -195,6 +204,27 @@ HAND = {
         "pass (exact)",
     ),
     "c11f_ins_at_end": ({"SNP": (1, 1, 0, 2, 0, 1, 0), "INDEL": (1, 1, 0, 1, 0, 0, 0)}, (1, 1, 0), "pass (exact)"),
+    # round 3 (follow-up; hand values written before the observation)
+    "c12a_hetalt_two_deletions": (
+        {"SNP": (2, 2, 0, 2, 0, 0, 0), "INDEL": (1, 1, 0, 1, 0, 0, 0)},
+        (2, 1, 0),
+        "pass (exact)",
+    ),
+    "c12b_hetalt_del_and_ins": (
+        {"SNP": (2, 2, 0, 2, 0, 0, 0), "INDEL": (1, 1, 0, 1, 0, 0, 0)},
+        (2, 1, 0),
+        "pass (exact)",
+    ),
+    "c12c_unphased_homalt_indel": (
+        {"SNP": (2, 2, 0, 2, 0, 0, 0), "INDEL": (1, 1, 0, 1, 0, 0, 0)},
+        (2, 1, 0),
+        "pass (exact)",
+    ),
+    "c12d_anchor_only_at_end": (
+        {"SNP": (1, 1, 0, 1, 0, 0, 0), "INDEL": (1, 1, 0, 1, 0, 0, 0)},
+        (1, 1, 0),
+        "pass (exact)",
+    ),
 }
 COLS = ["TRUTH.TOTAL", "TRUTH.TP", "TRUTH.FN", "QUERY.TOTAL", "QUERY.FP", "QUERY.UNK", "FP.gt"]
 

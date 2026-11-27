@@ -94,15 +94,13 @@ def observe(name: str, root: Path) -> dict:
             if row["Filter"] == "PASS" and row["Type"] in ("SNP", "INDEL"):
                 res["rows"][row["Type"]] = tuple(int(row[c]) for c in COLS)
     counts = count_truth_records(truth, region)
-    res["counts"] = (counts.snp, counts.indel, counts.other)
+    res["counts"] = (counts.snp, counts.indel, counts.uncalled)
     handler = _Collect()
     logging.getLogger("truth_compare").addHandler(handler)
     try:
         summary = parse_summary(out / "happy.summary.csv")
-        checked = check_rule1(summary, counts)
-        res["rule1"] = f"pass ({checked['mode']})" + (
-            f" warning above upper {checked['above_upper']}" if checked["above_upper"] else ""
-        )
+        check_rule1(summary, counts)
+        res["rule1"] = "pass (exact)"
     except HappyError as e:
         res["rule1"] = f"error: {e}"
     finally:

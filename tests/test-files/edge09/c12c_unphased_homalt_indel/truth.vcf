@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=LowQual,Description="low">
+##contig=<ID=chr20,length=300>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	TRUTH
+chr20	20	.	A	C	50	PASS	.	GT	0/1
+chr20	60	.	AC	A	50	PASS	.	GT	1/1
+chr20	200	.	A	C	50	PASS	.	GT	0/1

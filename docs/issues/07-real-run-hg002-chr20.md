@@ -15,6 +15,7 @@ Human supplies the caller VCF (with caller, version and reference) and the GRCh3
 ## Added from ticket 01 review
 
 Metrics are xcmp-based (ADR 0002). Before this ticket the human must ratify xcmp or move to vcfeval; INDEL results at complex loci can differ between engines.
-- Blocked by ticket 09 as well (rule 1 runs in bounds mode on real data: the slice has multi-allelic region records that hap.py's counting has not been checked against). Add 09 to the blockers when updating the header.
+- Ticket 09 is done (rule 1 is exact, pinned on 28 synthetic cases including the two-indel hetalt class that makes up 21 of the 23 multi-allelic region records of the slice). The first real run is the first test of exact rule 1 on real data; a rule 1 error here means hap.py counted something the 24 observed patterns do not cover.
 - Confirm that bgzip inputs work without an index on real chr20 (the ticket 05 evidence is the tiny fixtures only).
-- Check that the real run passes rule 1; the independent count of the `dl/` slice (aggregates only) is SNP 2,752, indel 351, other 23 (multi-allelic) in the region.
+- Rerun the ticket 09 edge fixtures (`tests/test-files/edge09`, hap.py counts and rule 1) on vcfeval once xcmp versus vcfeval is decided (human decision 2026-11-27); the pinned rules were observed on xcmp only.
+- Check that the real run passes rule 1 (exact since ticket 09); the independent count of the `dl/` slice (aggregates only) is SNP 2,753 and INDEL 373 (3,126 in total, 23 of them multi-allelic) in the region; two reviewers derived this independently of the package (aggregates only).

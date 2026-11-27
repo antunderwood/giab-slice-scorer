@@ -14,6 +14,7 @@ from truth_compare.invariants import check_rule1, check_summary_tsv, count_truth
 from truth_compare.provenance import build_provenance, source_root, write_provenance
 from truth_compare.region import derive_region, truth_windows, write_bed
 from truth_compare.summary import TYPES, Row, Summary, format_summary, rates
+from truth_compare.vcfchecks import check_query_vcf
 
 # BioContainers hap.py 0.3.15, linux/amd64 (emulated on arm64). Re-record tests/test-files/recorded/ if changed.
 IMAGE = "quay.io/biocontainers/hap.py@sha256:d63b963a6cb01b4830393b22369e7b91d298e4156dde353739e74e4cfa4f96d0"
@@ -123,6 +124,7 @@ def compare(truth: Path, query: Path, bed: Path, reference: Path, out_dir: Path)
     if not fai.is_file():
         raise HappyError(f"{fai} missing; run: samtools faidx {reference}")
     check_contigs(truth, query, bed, fai)
+    check_query_vcf(query)
     windows = truth_windows(truth)
     region = derive_region(truth, bed, windows)
     inspect = _docker(["image", "inspect", IMAGE, "--format", "{{json .RepoDigests}}|{{.Id}}"])
