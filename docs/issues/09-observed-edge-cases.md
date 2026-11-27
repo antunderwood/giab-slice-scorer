@@ -21,3 +21,10 @@ Split out of ticket 05. For each case: hand-work the expected counts, run hap.py
 - Risk, accepted by the human: rule 1 failures have no override. On a non-GIAB BED a record straddling a region edge makes the exact check fail; revisit after the straddle rule is pinned.
 - `fp_gt`: hap.py's general definition (FP.gt versus FP.al; observed query_fp = fp_gt + FP.al on one case) is unverified.
 - Decide whether an F1 of 0 with one undefined and one positive rate should be an error rather than a warning.
+
+## Proposal and sign-off status (2026-11-27)
+
+- A sub-agent observed hap.py on 24 synthetic cases (25 runs, xcmp only): `docs/scoping/2026-11-27-ticket-09-proposal.md`, fixtures `tests/test-files/edge09/` (hand values in `expected_hand.tsv`, written before any hap.py run for the 19 round-1 cases), generator `tests/make_edge09_files.py`, observation script `tests/edge09_observe.py` (not collected by pytest).
+- Signed off by the human: the observed values as expected values for the six cases where the hand values disagreed (1b, 2, 5b, 7a, 7b, 8); replacing rule 1 bounds mode with the exact rule (REF-span overlap, at least one called non-reference allele in the first sample, counted once, SNP when every called ALT has REF's length else INDEL, `*` rejected upstream).
+- Still to decide (questions 3 to 9 of the proposal): truth `*` alleles, duplicate records, truth half-calls, multi-sample query, whether `0/0` and `./.` truth records extend the window, `fp_gt` wording or an FP.al column, rerunning on vcfeval.
+- Not yet implemented: no change under `src/` or in the existing tests; this commit adds the proposal only (unsigned candidate fixtures for the remaining cases).
